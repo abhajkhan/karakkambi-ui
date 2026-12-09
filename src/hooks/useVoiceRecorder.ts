@@ -178,7 +178,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
         isPaused: false
       }));
     }
-  }, [startDurationTimer]);
+  }, [startDurationTimer, cleanup]);
 
   // Pause recording
   const pauseRecording = useCallback(() => {
