@@ -195,7 +195,7 @@ export const ChatRoom = () => {
 
     // Trigger highlight flash after a short delay to let scroll settle
     setTimeout(() => {
-      (el as any).__triggerHighlight?.();
+      (el as HTMLElement & { __triggerHighlight?: () => void }).__triggerHighlight?.();
     }, 350);
   };
 
