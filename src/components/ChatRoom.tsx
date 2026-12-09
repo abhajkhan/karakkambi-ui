@@ -1,3 +1,4 @@
+import { LivingWorld } from './LivingWorld';
 import React, { useState, useRef, useEffect } from 'react';
 import { useSocket } from '../hooks/useSocket';
 import { getDateKey, formatDateForDisplay } from '../utils/timeFormatter';
@@ -106,7 +107,8 @@ export const ChatRoom = () => {
       return;
     }
 
-    sendMessage(inputMessage, replyTarget?.id);
+    const result = sendMessage(inputMessage, replyTarget?.id);
+    if (!result.success) { setValidationError(result.error || "Ayyo, message not sent."); return; }
     setInputMessage('');
     setReplyTarget(null);
     setValidationError(null);
@@ -198,8 +200,9 @@ export const ChatRoom = () => {
   };
 
   return (
+    <LivingWorld online={onlineUsers} connected={connected} typing={!!inputMessage.trim()} messageCount={socketMessages.length} prompt={setInputMessage}>
     <div
-      className="relative w-full h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 overflow-hidden"
+      className="living-chat relative w-full overflow-hidden"
       style={{
         // Respect device safe areas on phones with notches
         paddingLeft: 'env(safe-area-inset-left)',
@@ -218,14 +221,14 @@ export const ChatRoom = () => {
             <div className="w-20 sm:w-24 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <Users className="w-3 h-3 text-gray-400" />
-                <p className="text-xs text-gray-400 sm:inline truncate">Online : {onlineUsers}</p>
+                <p className="text-xs text-gray-400 sm:inline truncate">{onlineUsers} lurking</p>
               </div>
             </div>
 
             {/* Centered Title */}
             <div className="flex-1 text-center min-w-0 px-2">
               <h1 className="text-lg sm:text-2xl font-semibold text-white tracking-tight truncate chilanka-regular">
-                കരക്കമ്പി 💬
+                കരക്കമ്പി.
               </h1>
             </div>
 
@@ -237,7 +240,7 @@ export const ChatRoom = () => {
                 }`}>
                 {connected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
                 <span className="text-xs font-medium hidden sm:inline truncate">
-                  {connected ? 'Connected' : 'Disconnected'}
+                  {connected ? 'Live' : 'Offline'}
                 </span>
               </div>
             </div>
@@ -251,7 +254,7 @@ export const ChatRoom = () => {
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="w-full overflow-y-auto overflow-x-hidden"
+        className="living-feed w-full overflow-y-auto overflow-x-hidden"
         style={{
           // height = viewport - header - footer
           height: `calc(100vh - ${HEADER_HEIGHT}px - ${15}px)`,
@@ -284,7 +287,7 @@ export const ChatRoom = () => {
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-yellow-500/20 backdrop-blur-xl text-yellow-400 text-sm border border-yellow-500/30">
                 <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-                Connecting to server...
+                Ayyo, kambi potti! Reconnecting...
               </div>
             </div>
           )}
@@ -292,7 +295,7 @@ export const ChatRoom = () => {
           {/* Messages */}
           {!isLoading && uniqueMessages.length === 0 && (
             <div className="text-center text-sm text-gray-400 py-8">
-              No messages yet. Say hello.
+              Ellarum evide poyi? Say something!
             </div>
           )}
           {!isLoading && uniqueMessages.map((msg, index) => {
@@ -306,7 +309,7 @@ export const ChatRoom = () => {
               <React.Fragment key={msg.id}>
                 {dateSeparator && (
                   <div className="flex justify-center my-4">
-                    <div className="px-3 py-1 rounded-full bg-gray-700/60 backdrop-blur-xl text-xs text-gray-300 border border-gray-600/40 shadow-lg">
+                    <div className="living-date px-3 py-1 rounded-full bg-gray-700/60 backdrop-blur-xl text-xs text-gray-300 border border-gray-600/40 shadow-lg">
                       {dateSeparator}
                     </div>
                   </div>
@@ -467,7 +470,7 @@ export const ChatRoom = () => {
                   if (validationError) setValidationError(null);
                 }}
                 onKeyPress={handleKeyPress}
-                placeholder="Type your message..."
+                placeholder="Enthengilum para..."
                 disabled={!connected || isLoading}
                 className={`flex-1 min-w-0 px-4 py-2.5 bg-gray-800/90 backdrop-blur-xl text-gray-100 placeholder-gray-500 rounded-2xl border focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg text-[15px] ${inputMessage.length > MAX_MESSAGE_LENGTH ? 'border-red-500/50' : 'border-gray-700/50'
                   }`}
@@ -543,5 +546,6 @@ export const ChatRoom = () => {
         ::-webkit-scrollbar-thumb:hover { background: rgba(107, 114, 128, 0.7); }
       `}</style>
     </div >
+    </LivingWorld>
   );
 };
