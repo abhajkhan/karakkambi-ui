@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import './LivingWorld.css';
 
@@ -10,12 +10,12 @@ export function LivingWorld({children, online, connected, typing, messageCount, 
  const day=mode==='day'||(mode==='auto'&&hour>=6&&hour<18);
  const [fx,setFx]=useState(false), [ambient,setAmbient]=useState(false), [mood,setMood]=useState(0), [event,setEvent]=useState('');
  const audio=useRef<AudioContext|null>(null), previous=useRef<number|null>(null), lastCount=useRef(messageCount), timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- const sound=(notes:number[])=>{if(!fx||!audio.current||document.hidden)return; const c=audio.current; notes.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.085;o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.72,t+.13);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.075,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.18)})};
+ const sound=useCallback((notes:number[])=>{if(!fx||!audio.current||document.hidden)return; const c=audio.current; notes.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.085;o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.72,t+.13);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.075,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.18)})},[fx]);
  const unlock=async()=>{try{audio.current??=new AudioContext();await audio.current.resume();return true}catch{return false}};
  useEffect(()=>{const t=setInterval(()=>setHour(new Date().getHours()),15000);return()=>clearInterval(t)},[]);
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);void audio.current?.close()},[]);
- useEffect(()=>{if(!connected){previous.current=null;return}const old=previous.current;previous.current=online;if(old===null||old===online)return;setEvent(online>old?'Dhe, someone joined!':'Someone escaped the chaos.');sound(online>old?[440,660]:[440,290]);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>setEvent(''),3500)},[online,connected]);
- useEffect(()=>{if(messageCount>lastCount.current)sound([620,830]);lastCount.current=messageCount},[messageCount]);
+ useEffect(()=>{if(!connected){previous.current=null;return}const old=previous.current;previous.current=online;if(old===null||old===online)return;setEvent(online>old?'Dhe, someone joined!':'Someone escaped the chaos.');sound(online>old?[440,660]:[440,290]);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>setEvent(''),3500)},[online,connected,sound]);
+ useEffect(()=>{if(messageCount>lastCount.current)sound([620,830]);lastCount.current=messageCount},[messageCount,sound]);
  useEffect(()=>{if(!ambient||!audio.current)return;const c=audio.current,b=c.createBuffer(1,c.sampleRate*4,c.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+.025*(Math.random()*2-1))/1.025;d[i]=v*3}const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;s.loop=true;f.type='lowpass';f.frequency.value=day?1100:420;g.gain.value=document.hidden?0:.09;s.connect(f);f.connect(g);g.connect(c.destination);s.start();const visibility=()=>g.gain.setTargetAtTime(document.hidden?0:.09,c.currentTime,.2);document.addEventListener('visibilitychange',visibility);return()=>{s.stop();s.disconnect();f.disconnect();g.disconnect();document.removeEventListener('visibilitychange',visibility)}},[ambient,day]);
  return <div className={'living-world '+(day?'day':'night')} onClickCapture={e=>{if((e.target as HTMLElement).closest('button'))sound([490])}}>
  <div className="living-land" aria-hidden="true"><div className="living-orb"/><div className="living-cloud c1"/><div className="living-cloud c2"/><div className="living-hill h1"/><div className="living-hill h2"/><div className="living-hill h3"/>{Array.from({length:24},(_,i)=><i className="living-fly" key={i} style={{left:((i*37+11)%97)+'%',top:(15+i*23%80)+'%',animationDelay:-(i%9)+'s'}}/>)}</div>
