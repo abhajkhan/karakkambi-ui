@@ -54,7 +54,7 @@ export const MessageBubble = ({ message, onReply, repliedMessage, scrollToMessag
   useEffect(() => {
     const el = document.getElementById(`msg-${message.id}`);
     if (el) {
-      (el as any).__triggerHighlight = triggerHighlight;
+      (el as HTMLElement & { __triggerHighlight?: () => void }).__triggerHighlight = triggerHighlight;
     }
   }, [message.id]);
 
