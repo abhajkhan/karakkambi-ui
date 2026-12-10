@@ -1,3 +1,4 @@
+import { useTyping } from '../hooks/useTyping';
 import { LivingWorld } from './LivingWorld';
 import React, { useState, useRef, useEffect } from 'react';
 import { useSocket } from '../hooks/useSocket';
@@ -22,7 +23,8 @@ export const ChatRoom = () => {
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
-  const { messages: socketMessages, sendMessage, sendVoiceMessage, onlineUsers, connected } = useSocket(SOCKET_SERVER_URL);
+  const { messages: socketMessages, sendMessage, sendVoiceMessage, onlineUsers, connected, socket, typingCount, presence } = useSocket(SOCKET_SERVER_URL);
+  const { activity, stop } = useTyping(socket, connected);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isInitialLoadRef = useRef(true);
@@ -109,6 +111,7 @@ export const ChatRoom = () => {
 
     const result = sendMessage(inputMessage, replyTarget?.id);
     if (!result.success) { setValidationError(result.error || "Ayyo, message not sent."); return; }
+    stop();
     setInputMessage('');
     setReplyTarget(null);
     setValidationError(null);
@@ -136,6 +139,7 @@ export const ChatRoom = () => {
 
   // Toggle voice recording mode
   const toggleVoiceRecording = () => {
+    stop();
     setIsVoiceRecording(!isVoiceRecording);
   };
 
@@ -200,7 +204,7 @@ export const ChatRoom = () => {
   };
 
   return (
-    <LivingWorld online={onlineUsers} connected={connected} typing={!!inputMessage.trim()} messageCount={socketMessages.length} prompt={setInputMessage}>
+    <LivingWorld online={onlineUsers} connected={connected} typingCount={typingCount} presence={presence} messageCount={socketMessages.length} prompt={setInputMessage}>
     <div
       className="living-chat relative w-full overflow-hidden"
       style={{
@@ -467,8 +471,10 @@ export const ChatRoom = () => {
                 value={inputMessage}
                 onChange={(e) => {
                   setInputMessage(e.target.value);
+                  activity(e.target.value.trim().length > 0);
                   if (validationError) setValidationError(null);
                 }}
+                onBlur={stop}
                 onKeyPress={handleKeyPress}
                 placeholder="Enthengilum para..."
                 disabled={!connected || isLoading}

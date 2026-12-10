@@ -8,6 +8,8 @@ export const useSocket = (serverUrl: string) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<number>(0);
   const [connected, setConnected] = useState(false);
+  const [typingCount,setTypingCount]=useState(0);
+  const [presence,setPresence]=useState<{kind:'join'|'leave'; sequence:number}|null>(null);
 
   useEffect(() => {
     // Connect to external Socket.io server
@@ -26,7 +28,7 @@ export const useSocket = (serverUrl: string) => {
 
     socketIo.on('disconnect', () => {
       console.log('Disconnected from server');
-      setConnected(false);
+      setConnected(false); setTypingCount(0); setPresence(null);
     });
 
     socketIo.on('connect_error', (error) => {
@@ -39,13 +41,9 @@ export const useSocket = (serverUrl: string) => {
       console.log(message)
     });
 
-    socketIo.on('user_joined', () => {
-      setOnlineUsers(prev => prev + 1);
-    });
-
-    socketIo.on('user_left', () => {
-      setOnlineUsers(prev => Math.max(0, prev - 1));
-    });
+    socketIo.on('typing:count',(count: number)=>{if(Number.isSafeInteger(count)&&count>=0)setTypingCount(count)});
+    socketIo.on('presence:join',()=>setPresence(prev=>({kind:'join',sequence:(prev?.sequence??0)+1})));
+    socketIo.on('presence:leave',()=>setPresence(prev=>({kind:'leave',sequence:(prev?.sequence??0)+1})));
 
     socketIo.on('online_count', (count: number) => {
       setOnlineUsers(count);
@@ -106,5 +104,5 @@ export const useSocket = (serverUrl: string) => {
     }
   };
 
-  return { socket, messages, sendMessage, sendVoiceMessage, onlineUsers, connected };
+  return { socket, messages, sendMessage, sendVoiceMessage, onlineUsers, connected, typingCount, presence };
 };
