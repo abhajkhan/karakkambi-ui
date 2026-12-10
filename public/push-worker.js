@@ -2,11 +2,9 @@
 self.addEventListener('push',event=>{
  event.waitUntil((async()=>{
   // No previews: anonymous chat text never appears on a lock screen.
-  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  if(windows.some(client=>client.visibilityState==='visible'))return;
   await self.registration.showNotification('Karakkambi 👻',{
    body:'Dhe, kambi active aayi! New messages in the chatroom.',
-   icon:'/icons/karakkambi.svg',badge:'/icons/karakkambi.svg',
+   icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',
    tag:'karakkambi-chat',renotify:false,data:{url:'/'}
   });
  })());

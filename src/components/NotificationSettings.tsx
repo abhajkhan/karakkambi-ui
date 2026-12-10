@@ -1,10 +1,10 @@
 import {useEffect,useState} from 'react';
 import {Bell,BellOff} from 'lucide-react';
-import {supported,currentSubscription,enablePush,disablePush} from '../services/pushService';
+import {supported,currentSubscription,enablePush,disablePush,savedPreferences} from '../services/pushService';
 import type {PushPrefs} from '../services/pushService';
 export function NotificationSettings(){
  const [open,setOpen]=useState(false),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [frequency,setFrequency]=useState<PushPrefs['frequency']>('grouped'),[quiet,setQuiet]=useState(true);
+ const [frequency,setFrequency]=useState<PushPrefs['frequency']>(()=>savedPreferences()?.frequency??'grouped'),[quiet,setQuiet]=useState(()=>savedPreferences()?.quiet??true);
  useEffect(()=>{if(open)void currentSubscription().then(s=>setEnabled(Boolean(s))).catch(()=>{});},[open]);
  async function save(){setBusy(true);setError('');try{await enablePush({frequency,quiet,offset:new Date().getTimezoneOffset()});setEnabled(true);}catch(e){setError(e instanceof Error?e.message:'Could not enable notifications');}finally{setBusy(false);}}
  async function disable(){setBusy(true);setError('');try{await disablePush();setEnabled(false);}catch{setError('Could not confirm unsubscribe. Check browser notification settings.');}finally{setBusy(false);}}

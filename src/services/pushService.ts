@@ -1,4 +1,7 @@
 const base=(import.meta.env.VITE_SOCKET_URL||'http://localhost:4000').replace(/\/$/,'')+'/api/push';
+const prefsKey='karakkambi.push.preferences';
+export const savedPreferences=():PushPrefs|null=>{try{return JSON.parse(localStorage.getItem(prefsKey)||'null')}catch{return null}};
+export const foregroundToken=()=>localStorage.getItem(storageKey);
 const storageKey='karakkambi.push.token';
 export type PushPrefs={frequency:'grouped'|'activity';quiet:boolean;offset:number};
 export const supported=()=>window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
@@ -13,6 +16,7 @@ export async function enablePush(prefs:PushPrefs){
  const config=await request('/key');const reg=await registration();let sub=await reg.pushManager.getSubscription();
  const created=!sub;if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(config.publicKey)});
  try{await request('/subscribe',{subscription:sub.toJSON(),token:token(),preferences:prefs});}catch(e){if(created)await sub.unsubscribe();throw e;}
+ localStorage.setItem(prefsKey,JSON.stringify(prefs));window.dispatchEvent(new Event('karakkambi:push-change'));
  return sub;
 }
-export async function disablePush(){const sub=await currentSubscription();if(!sub)return;const t=localStorage.getItem(storageKey);try{if(t)await request('/unsubscribe',{endpoint:sub.endpoint,token:t});}finally{await sub.unsubscribe();localStorage.removeItem(storageKey);}}
+export async function disablePush(){const sub=await currentSubscription();if(!sub)return;const t=localStorage.getItem(storageKey);try{if(t)await request('/unsubscribe',{endpoint:sub.endpoint,token:t});}finally{await sub.unsubscribe();localStorage.removeItem(storageKey);localStorage.removeItem(prefsKey);window.dispatchEvent(new Event('karakkambi:push-change'));}}
