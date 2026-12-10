@@ -28,3 +28,30 @@ jobs:
       - name: Dependency security audit
         if: always()
         run: pnpm audit --audit-level moderate
+  dependency-candidate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/phase-7/release-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve compatible updates
+        run: |
+          pnpm update --lockfile-only
+          pnpm audit --fix --audit-level moderate || true
+          pnpm install --no-frozen-lockfile
+      - name: Verify candidate
+        run: |
+          pnpm build
+          pnpm lint
+          node --experimental-strip-types --test tests/*.test.mjs
+        env:
+          VITE_SOCKET_URL: http://localhost:4000
+      - name: Report candidate
+        if: always()
+        run: |
+          pnpm audit --json > audit.json || true
+          node -e 'const a=require("./audit.json"); console.log("AUDIT_META",JSON.stringify(a.metadata)); for(const v of Object.values(a.advisories||{}))console.log("ADVISORY",JSON.stringify({name:v.module_name,range:v.vulnerable_versions,patched:v.patched_versions,severity:v.severity})); const fs=require("fs"); for(const f of ["package.json","pnpm-lock.yaml"]){const s=fs.readFileSync(f,"utf8");for(let i=0;i<s.length;i+=1000)console.log("CHUNK "+f+" "+JSON.stringify(s.slice(i,i+1000)));console.log("END "+f+" "+s.length)}'
