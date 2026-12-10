@@ -36,6 +36,7 @@ export const ChatRoom = () => {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
+  useEffect(()=>{const viewport=window.visualViewport;const resize=()=>document.documentElement.style.setProperty('--visual-height', (viewport?.height??window.innerHeight)+'px');resize();viewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);return()=>{viewport?.removeEventListener('resize',resize);window.removeEventListener('resize',resize);document.documentElement.style.removeProperty('--visual-height');};},[]);
   useEffect(()=>{
     const controller=new AbortController();
     get_messages(undefined,controller.signal).then(page=>{setHistoricalMessages(page);setHasMore(page.length===50);}).catch(()=>{if(!controller.signal.aborted)setError('Failed to load messages. Please refresh.');}).finally(()=>{if(!controller.signal.aborted)setIsLoading(false);});
@@ -49,9 +50,8 @@ export const ChatRoom = () => {
     setShowScrollToBottom(!nearBottom.current);
     if(el.scrollTop>24||fetching.current||isLoading||!hasMore||!uniqueMessages.length)return;
     fetching.current=true;
-    const first=uniqueMessages[0],node=document.getElementById('msg-'+first.id);
-    if(node)anchor.current={id:first.id,top:node.getBoundingClientRect().top};
-    try{const page=await get_messages(first);setHasMore(page.length===50);if(page.length)setHistoricalMessages(prev=>mergeMessages(page,prev));else anchor.current=null;}
+    const first=uniqueMessages[0];
+    try{const page=await get_messages(first);setHasMore(page.length===50);if(page.length){const node=document.getElementById('msg-'+first.id);if(node)anchor.current={id:first.id,top:node.getBoundingClientRect().top};setHistoricalMessages(prev=>mergeMessages(page,prev));}else anchor.current=null;}
     catch{anchor.current=null;setError('Could not load older messages. Scroll up to retry.');}
     finally{fetching.current=false;}
   };
@@ -152,7 +152,7 @@ export const ChatRoom = () => {
   }, []);
 
   return (
-    <LivingWorld connected={connected} typingCount={typingCount} presence={presence} messageCount={socketMessages.length} prompt={setInputMessage}>
+    <LivingWorld recording={isVoiceRecording} connected={connected} typingCount={typingCount} presence={presence} messageCount={socketMessages.length} prompt={setInputMessage}>
     <div
       className="living-chat relative w-full overflow-hidden"
       style={{

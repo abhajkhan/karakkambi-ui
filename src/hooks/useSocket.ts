@@ -11,9 +11,10 @@ export function useSocket(serverUrl:string){
  const append=useCallback((incoming:Message[])=>{if(!incoming.length)return;const merged=mergeMessages(last.current?[last.current]:[],incoming);last.current=merged.at(-1)??null;setMessages(prev=>mergeMessages(prev,incoming));},[]);
  useEffect(()=>{
   const s=io(serverUrl,{auth:{history:'rest'},transports:['websocket','polling'],tryAllTransports:true,reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1000,reconnectionDelayMax:10000,timeout:20000,autoConnect:false});
-  let sync:AbortController|null=null;
+  let sync:AbortController|null=null, hasConnected=false;
   const disconnect=()=>{sync?.abort();setConnected(false);setTypingCount(0);setOnlineUsers(0);setPresence(null)};
-  s.on('connect',()=>{setConnected(true);sync?.abort();const controller=new AbortController();sync=controller;const checkpoint=last.current;void(async()=>{try{
+  s.on('connect',()=>{setConnected(true);sync?.abort();const controller=new AbortController();sync=controller;const checkpoint=last.current;const reconnect=hasConnected;hasConnected=true;void(async()=>{try{
+   if(!reconnect)return; // Initial history is loaded by ChatRoom, reconnects recover the gap.
    let page=await get_messages(undefined,controller.signal);const collected=[...page];let pages=1;
    while(checkpoint&&page.length===50&&!page.some(m=>m.id===checkpoint.id)&&Date.parse(page[0].createdAt)>=Date.parse(checkpoint.createdAt)&&pages<10){page=await get_messages(page[0],controller.signal);collected.push(...page);pages++;}
    if(!controller.signal.aborted){append(collected);setSyncError(Boolean(checkpoint&&pages===10&&!collected.some(m=>m.id===checkpoint.id)));}
