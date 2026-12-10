@@ -1,27 +1,35 @@
 {
+  "id": "/",
   "name": "Karakkambi",
   "short_name": "Karakkambi",
-  "description": "Real-time anonymous chat application",
+  "description": "A little world of strangers",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#0f3460",
-  "orientation": "portrait-primary",
+  "background_color": "#252f4a",
+  "theme_color": "#252f4a",
   "categories": [
     "social",
     "communication"
   ],
   "icons": [
     {
-      "src": "/src/assets/karakkambi.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "src": "/icons/karakkambi.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     },
     {
-      "src": "/src/assets/karakkambi.png",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
