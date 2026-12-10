@@ -218,7 +218,7 @@ export const ChatRoom = () => {
   }, []);
 
   const suggest=(text:string)=>{
-    if(sending.current)return;
+    if(sending.current||inputMessageRef.current.trim())return;
     inputMessageRef.current=text;
     setInputMessage(text);
     activity(true);

@@ -23,3 +23,8 @@ jobs:
           VITE_SOCKET_URL: http://localhost:4000
       - run: pnpm lint
         if: always()
+      - name: Message ordering regression tests
+        run: node --experimental-strip-types --test tests/*.test.mjs
+      - name: Dependency security audit
+        if: always()
+        run: pnpm audit --audit-level moderate
