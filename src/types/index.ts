@@ -1,6 +1,7 @@
 export interface MessagePayload {
   text?: string
   imageUrl?: string
+  imagePublicId?: string
   stickerUrl?: string
   voiceUrl?: string
   voiceDuration?: number
@@ -12,9 +13,4 @@ export interface MessagePayload {
 export interface Message extends MessagePayload {
   id: string
   createdAt: string
-}
-
-
-export interface MessageResponseModel {
-  messages: Message[]
 }

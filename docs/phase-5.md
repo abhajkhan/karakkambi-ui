@@ -1,0 +1,2 @@
+# Push and PWA
+Production requires HTTPS, backend VAPID keys, and the Phase 5 backend. Use the bell to opt in; iOS requires Home Screen installation. Notifications contain no message previews. Grouped messages or room activity, quiet hours, unsubscribe, and foreground suppression via expiring socket leases are implemented. The browser subscription and preferences are local; expired subscriptions may need re-enabling. Push delivery and installability require real device verification. No production deployment.
