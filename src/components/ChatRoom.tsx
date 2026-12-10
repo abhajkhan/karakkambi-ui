@@ -1,12 +1,13 @@
 import { useTyping } from '../hooks/useTyping';
 import { LivingWorld } from './LivingWorld';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useSocket } from '../hooks/useSocket';
 import { getDateKey, formatDateForDisplay } from '../utils/timeFormatter';
 import { MessageBubble } from './MessageBubble';
 import { VoiceRecorder } from './VoiceRecorder';
 import { Send, Users, Wifi, WifiOff, Mic } from 'lucide-react';
 import type { Message } from '../types/index'
+import { mergeMessages } from '../utils/messages';
 import { get_messages } from '../services/messageService';
 import { MAX_MESSAGE_LENGTH, MESSAGE_COOLDOWN } from '../constants';
 
@@ -23,80 +24,46 @@ export const ChatRoom = () => {
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
-  const { messages: socketMessages, sendMessage, sendVoiceMessage, onlineUsers, connected, socket, typingCount, presence } = useSocket(SOCKET_SERVER_URL);
+  const { messages: socketMessages, sendMessage, sendVoiceMessage, onlineUsers, connected, socket, typingCount, presence, syncError } = useSocket(SOCKET_SERVER_URL);
   const { activity, stop } = useTyping(socket, connected);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isInitialLoadRef = useRef(true);
+  const nearBottom=useRef(true), fetching=useRef(false), sending=useRef(false);
+  const anchor=useRef<{id:string;top:number}|null>(null);
+  const [isSending,setIsSending]=useState(false);
   const lastMessageTimeRef = useRef<number>(0);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
-  // Fetch historical messages on mount
-  useEffect(() => {
-    fetchMessages();
-  }, []);
-
-  const fetchMessages = async (cursor?: string) => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const response_data = await get_messages(cursor);
-
-      if (response_data.length < 50) {
-        setHasMore(false);
-      }
-
-      if (cursor) {
-        setHistoricalMessages(prev => [...response_data, ...prev]);
-      } else {
-        setHistoricalMessages(response_data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch messages:', err);
-      setError('Failed to load messages. Please refresh.');
-    } finally {
-      setIsLoading(false);
-    }
+  useEffect(()=>{
+    const controller=new AbortController();
+    get_messages(undefined,controller.signal).then(page=>{setHistoricalMessages(page);setHasMore(page.length===50);}).catch(()=>{if(!controller.signal.aborted)setError('Failed to load messages. Please refresh.');}).finally(()=>{if(!controller.signal.aborted)setIsLoading(false);});
+    return()=>controller.abort();
+  },[]);
+  const uniqueMessages=React.useMemo(()=>mergeMessages(historicalMessages,socketMessages),[historicalMessages,socketMessages]);
+  const messageMap=React.useMemo(()=>new Map(uniqueMessages.map(m=>[m.id,m])),[uniqueMessages]);
+  const handleScroll=async()=>{
+    const el=scrollContainerRef.current;if(!el)return;
+    nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<120;
+    setShowScrollToBottom(!nearBottom.current);
+    if(el.scrollTop>24||fetching.current||isLoading||!hasMore||!uniqueMessages.length)return;
+    fetching.current=true;
+    const first=uniqueMessages[0],node=document.getElementById('msg-'+first.id);
+    if(node)anchor.current={id:first.id,top:node.getBoundingClientRect().top};
+    try{const page=await get_messages(first);setHasMore(page.length===50);if(page.length)setHistoricalMessages(prev=>mergeMessages(page,prev));else anchor.current=null;}
+    catch{anchor.current=null;setError('Could not load older messages. Scroll up to retry.');}
+    finally{fetching.current=false;}
   };
-
-  const handleScroll = async () => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-
-    // Existing pagination logic
-    if (container.scrollTop === 0 && !isLoading && hasMore && historicalMessages.length > 0) {
-      const oldScrollHeight = container.scrollHeight;
-      const oldestMessage = historicalMessages[0];
-      await fetchMessages(oldestMessage.createdAt);
-      requestAnimationFrame(() => {
-        container.scrollTop = container.scrollHeight - oldScrollHeight;
-      });
-    }
-
-    // New bottom-detection logic
-    const threshold = 120;
-    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-
-    setShowScrollToBottom(distanceFromBottom > threshold);
-  };
-
-  // Auto-scroll to bottom when new socket messages arrive or on initial load
-  useEffect(() => {
-    if (isInitialLoadRef.current && !isLoading && historicalMessages.length > 0) {
-      // Initial load done
-      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
-      isInitialLoadRef.current = false;
-    } else if (socketMessages.length > 0) {
-      // New socket message
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [socketMessages, isLoading, historicalMessages.length]);
-
-  const handleSubmit = (e: React.FormEvent) => {
+  useLayoutEffect(()=>{
+    const el=scrollContainerRef.current;if(!el||isLoading)return;
+    if(anchor.current){const node=document.getElementById('msg-'+anchor.current.id);if(node)el.scrollTop+=node.getBoundingClientRect().top-anchor.current.top;anchor.current=null;return;}
+    if(isInitialLoadRef.current||nearBottom.current){el.scrollTop=el.scrollHeight;isInitialLoadRef.current=false;}
+  },[uniqueMessages,isLoading]);
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!inputMessage.trim()) return;
+    if (!inputMessage.trim() || sending.current) return;
 
     if (inputMessage.length > MAX_MESSAGE_LENGTH) {
       setValidationError(`Message exceeds ${MAX_MESSAGE_LENGTH} characters`);
@@ -109,27 +76,24 @@ export const ChatRoom = () => {
       return;
     }
 
-    const result = sendMessage(inputMessage, replyTarget?.id);
+    sending.current=true;setIsSending(true);stop();
+    const result = await sendMessage(inputMessage, replyTarget?.id);
+    sending.current=false;setIsSending(false);
     if (!result.success) { setValidationError(result.error || "Ayyo, message not sent."); return; }
     stop();
+    nearBottom.current=true;
     setInputMessage('');
     setReplyTarget(null);
     setValidationError(null);
     lastMessageTimeRef.current = now;
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
-  };
-
   // Handle voice message
-  const handleVoiceMessage = (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string) => {
-    const result = sendVoiceMessage(voiceUrl, duration, size, replyTo, cloudinaryPublicId);
+  const handleVoiceMessage = async (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string) => {
+    const result = await sendVoiceMessage(voiceUrl, duration, size, replyTo, cloudinaryPublicId);
     if (!result.success) {
       setValidationError(result.error || 'Failed to send voice message');
+      throw new Error(result.error || 'Failed to send voice message');
     } else {
       setReplyTarget(null);
       setValidationError(null);
@@ -147,22 +111,6 @@ export const ChatRoom = () => {
   const cancelVoiceRecording = () => {
     setIsVoiceRecording(false);
   };
-
-  // Combine and sort all messages
-  const allMessages = [...historicalMessages, ...socketMessages].sort((a, b) => {
-    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-  });
-
-  // Remove duplicates by ID
-  const uniqueMessages = allMessages.filter((msg, index, self) =>
-    index === self.findIndex((m) => m.id === msg.id)
-  );
-
-  // Create message map for quick lookup (moved outside .map() to follow Rules of Hooks)
-  const messageMap = React.useMemo(() => {
-    const map = new Map(uniqueMessages.map(msg => [msg.id, msg]));
-    return map;
-  }, [uniqueMessages]);
 
   // Group messages by date for floating date bubbles
   const getDateSeparator = (currentMsg: Message, prevMsg: Message | undefined): string | null => {
@@ -183,7 +131,7 @@ export const ChatRoom = () => {
   };
 
   // Scroll to and highlight a specific message
-  const scrollToMessage = (messageId: string) => {
+  const scrollToMessage = useCallback((messageId: string) => {
     const container = scrollContainerRef.current;
     const el = document.getElementById(`msg-${messageId}`);
     if (!el || !container) return;
@@ -201,7 +149,7 @@ export const ChatRoom = () => {
     setTimeout(() => {
       (el as HTMLElement & { __triggerHighlight?: () => void }).__triggerHighlight?.();
     }, 350);
-  };
+  }, []);
 
   return (
     <LivingWorld connected={connected} typingCount={typingCount} presence={presence} messageCount={socketMessages.length} prompt={setInputMessage}>
@@ -296,6 +244,7 @@ export const ChatRoom = () => {
             </div>
           )}
 
+          {syncError && <p role="status" className="text-center text-xs">Some recent messages could not be synchronized. Refresh to reload.</p>}
           {/* Messages */}
           {!isLoading && uniqueMessages.length === 0 && (
             <div className="text-center text-sm text-gray-400 py-8">
@@ -320,10 +269,7 @@ export const ChatRoom = () => {
                 )}
                 <MessageBubble
                   key={msg.id}
-                  message={{
-                    ...msg,
-                    createdAt: msg.createdAt
-                  }}
+                  message={msg}
                   onReply={setReplyTarget}
                   repliedMessage={repliedMessage}
                   scrollToMessage={scrollToMessage}
@@ -331,7 +277,7 @@ export const ChatRoom = () => {
               </React.Fragment>
             );
           })}
-          <div ref={messagesEndRef} />
+          
         </div>
         {showScrollToBottom && (
           <button
@@ -475,9 +421,9 @@ export const ChatRoom = () => {
                   if (validationError) setValidationError(null);
                 }}
                 onBlur={stop}
-                onKeyPress={handleKeyPress}
+                readOnly={isSending}
                 placeholder="Enthengilum para..."
-                disabled={!connected || isLoading}
+                disabled={!connected || isLoading || isSending}
                 className={`flex-1 min-w-0 px-4 py-2.5 bg-gray-800/90 backdrop-blur-xl text-gray-100 placeholder-gray-500 rounded-2xl border focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg text-[15px] ${inputMessage.length > MAX_MESSAGE_LENGTH ? 'border-red-500/50' : 'border-gray-700/50'
                   }`}
                 autoComplete="off"
@@ -495,7 +441,7 @@ export const ChatRoom = () => {
 
               <button
                 type="submit"
-                disabled={!connected || !inputMessage.trim() || isLoading}
+                disabled={!connected || !inputMessage.trim() || isLoading || isSending}
                 className="flex items-center justify-center gap-2 font-medium flex-shrink-0 px-3 sm:px-6 py-3 bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-500 hover:to-blue-600 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-500/20 disabled:shadow-none"
               >
                 <Send className="w-4 h-4" />

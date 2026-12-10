@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import type { Message } from '../types';
 import { formatTimeOnly } from '../utils/timeFormatter';
 import { Play, Pause, Volume2 } from 'lucide-react';
@@ -17,7 +17,7 @@ const SWIPE_TRIGGER_RATIO = 0.30;  // must drag ≥30% of max to trigger reply
 const DIRECTION_LOCK_PX = 10;      // dead-zone before committing to horizontal/vertical
 const SPRING_BACK_MS = 250;        // snap-back transition duration
 
-export const MessageBubble = ({ message, onReply, repliedMessage, scrollToMessage }: Props) => {
+export const MessageBubble = memo(function MessageBubble({ message, onReply, repliedMessage, scrollToMessage }: Props) {
   // --- Audio state ---
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -79,6 +79,7 @@ export const MessageBubble = ({ message, onReply, repliedMessage, scrollToMessag
       audio.removeEventListener('timeupdate', updateTime);
       audio.removeEventListener('loadedmetadata', updateDuration);
       audio.removeEventListener('ended', handleEnded);
+      audio.pause();
       audioManager.release(audio);
     };
   }, [message.voiceUrl]);
@@ -292,7 +293,7 @@ export const MessageBubble = ({ message, onReply, repliedMessage, scrollToMessag
                   <audio
                     ref={audioRef}
                     src={message.voiceUrl}
-                    preload="metadata"
+                    preload="none"
                   />
 
                   {/* Play/Pause Button */}
@@ -343,4 +344,4 @@ export const MessageBubble = ({ message, onReply, repliedMessage, scrollToMessag
       </div>
     </div>
   );
-};
+});
