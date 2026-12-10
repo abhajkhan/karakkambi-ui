@@ -5,11 +5,12 @@ import { useSocket } from '../hooks/useSocket';
 import { getDateKey, formatDateForDisplay } from '../utils/timeFormatter';
 import { MessageBubble } from './MessageBubble';
 import { VoiceRecorder } from './VoiceRecorder';
-import { Send, Users, Wifi, WifiOff, Mic, ArrowDown, X } from 'lucide-react';
+import { Send, Users, Wifi, WifiOff, Mic, ArrowDown, X, ImagePlus } from 'lucide-react';
 import type { Message } from '../types/index'
 import { mergeMessages } from '../utils/messages';
 import { get_messages } from '../services/messageService';
 import { MAX_MESSAGE_LENGTH, MESSAGE_COOLDOWN } from '../constants';
+import { uploadImage } from '../services/imageUploadService';
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_URL;
 
@@ -22,7 +23,7 @@ export const ChatRoom = () => {
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
-  const { messages: socketMessages, sendMessage, sendVoiceMessage, onlineUsers, connected, socket, typingCount, presence, syncError } = useSocket(SOCKET_SERVER_URL);
+  const { messages: socketMessages, sendMessage, sendVoiceMessage, sendImageMessage, onlineUsers, connected, socket, typingCount, presence, syncError } = useSocket(SOCKET_SERVER_URL);
   const { activity, stop } = useTyping(socket, connected);
   
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -33,6 +34,8 @@ export const ChatRoom = () => {
   const lastMessageTimeRef = useRef<number>(0);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const [isImageUploading, setIsImageUploading] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(()=>{const viewport=window.visualViewport;const resize=()=>document.documentElement.style.setProperty('--visual-height', (viewport?.height??window.innerHeight)+'px');resize();viewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);return()=>{viewport?.removeEventListener('resize',resize);window.removeEventListener('resize',resize);document.documentElement.style.removeProperty('--visual-height');};},[]);
   useEffect(()=>{
@@ -96,6 +99,39 @@ export const ChatRoom = () => {
       setReplyTarget(null);
       setValidationError(null);
       lastMessageTimeRef.current = Date.now();
+    }
+  };
+
+  const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!connected || sending.current) return;
+    const now = Date.now();
+    if (now - lastMessageTimeRef.current < MESSAGE_COOLDOWN) {
+      setValidationError(`Please wait ${MESSAGE_COOLDOWN / 1000}s before sending another message`);
+      return;
+    }
+    sending.current = true;
+    setIsSending(true);
+    setIsImageUploading(true);
+    stop();
+    try {
+      const uploaded = await uploadImage(file);
+      const result = await sendImageMessage(uploaded.url, uploaded.publicId, replyTarget?.id, inputMessage.trim() || undefined);
+      if (!result.success) throw new Error(result.error || 'Failed to send image');
+      setReplyTarget(null);
+      setInputMessage('');
+      setValidationError(null);
+      lastMessageTimeRef.current = Date.now();
+      nearBottom.current = true;
+      scrollContainerRef.current?.scrollTo({ top: scrollContainerRef.current.scrollHeight });
+    } catch (err) {
+      setValidationError(err instanceof Error ? err.message : 'Image upload failed. Try again.');
+    } finally {
+      sending.current = false;
+      setIsSending(false);
+      setIsImageUploading(false);
     }
   };
 
@@ -175,8 +211,11 @@ export const ChatRoom = () => {
           {showScrollToBottom&&<button className="jump-bottom" type="button" aria-label="Latest messages" onClick={()=>{nearBottom.current=true;const el=scrollContainerRef.current;if(el)el.scrollTo({top:el.scrollHeight,behavior:'smooth'});}}><ArrowDown size={19}/></button>}
           <TypingMascot count={connected?typingCount:0}/>
           {replyTarget&&<div className="chat-reply"><span>Replying to: {replyTarget.voiceUrl?'Voice message':replyTarget.text||'Earlier message'}</span><button type="button" aria-label="Cancel reply" onClick={()=>setReplyTarget(null)}><X size={18}/></button></div>}
+          {isImageUploading&&<p className="chat-upload-status" role="status">Uploading image…</p>}
           {isVoiceRecording?<VoiceRecorder onVoiceMessage={handleVoiceMessage} replyTo={replyTarget?.id} onCancel={cancelVoiceRecording}/>:<form className="composer" onSubmit={handleSubmit}>
             <input type="text" aria-label="Message" placeholder="Enthengilum para..." value={inputMessage} maxLength={MAX_MESSAGE_LENGTH} readOnly={isSending} onChange={e=>{setInputMessage(e.target.value);activity(Boolean(e.target.value.trim()));setValidationError(null)}} onBlur={stop} onKeyDown={e=>{if(e.key==='Enter'&&e.nativeEvent.isComposing)e.preventDefault()}} autoComplete="off"/>
+            <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose image" className="chat-image-input" onChange={handleImageSelection}/>
+            <button type="button" aria-label="Upload image" title="Upload image" disabled={!connected||isSending} onClick={()=>imageInputRef.current?.click()}><ImagePlus size={19}/></button>
             <button type="button" aria-label="Record voice message" disabled={!connected||isSending} onClick={toggleVoiceRecording}><Mic size={19}/></button>
             <button type="submit" aria-label={isSending?'Sending':'Send message'} disabled={!connected||isSending||!inputMessage.trim()}><Send size={19}/></button>
           </form>}

@@ -1,8 +1,10 @@
 import { memo, useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import type { Message } from '../types';
 import { formatTimeOnly } from '../utils/timeFormatter';
 import { Play, Pause, Volume2, CornerUpLeft } from 'lucide-react';
 import { audioManager } from '../utils/audioManager';
+import './MessageBubble.css';
 
 interface Props {
   message: Message;
@@ -22,6 +24,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(message.voiceDuration ?? 0);
+  const [isImageExpanded, setIsImageExpanded] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
 
   // --- Swipe refs (no re-renders during gesture) ---
@@ -85,6 +88,15 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
       audioManager.release(audio);
     };
   }, [message.voiceUrl]);
+
+  useEffect(() => {
+    if (!isImageExpanded) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsImageExpanded(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isImageExpanded]);
 
   const togglePlayPause = async () => {
     const audio = audioRef.current;
@@ -278,7 +290,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
                       <span className="italic">Voice message</span>
                     </>
                   ) : (
-                    <span className="truncate">{repliedMessage.text}</span>
+                    <span className="truncate">{repliedMessage.text || (repliedMessage.imageUrl ? 'Image' : 'Earlier message')}</span>
                   )}
                 </button>
               )}
@@ -330,8 +342,11 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
                   </div>
                 </div>
               ) : (
-                /* Text Message */
-                message.text || (message.imageUrl || message.stickerUrl ? 'Media attachment (not supported in this version)' : 'Voice attachment expired')
+                <>
+                  {message.text && <span>{message.text}</span>}
+                  {message.imageUrl && <button type="button" className="chat-image-button" aria-label="Enlarge image" onClick={() => setIsImageExpanded(true)}><img className="chat-image" src={message.imageUrl} alt="Image attachment" loading="lazy" /></button>}
+                  {!message.text && !message.imageUrl && (message.stickerUrl ? 'Media attachment (not supported in this version)' : 'Voice attachment expired')}
+                </>
               )}
             </div>
 
@@ -346,6 +361,12 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
           </div>
         </div>
       </div>
+      {isImageExpanded && message.imageUrl && createPortal(
+        <div className="chat-image-viewer" role="dialog" aria-modal="true" aria-label="Enlarged image" onClick={() => setIsImageExpanded(false)}>
+          <button type="button" className="chat-image-viewer-close" aria-label="Close enlarged image" autoFocus onClick={() => setIsImageExpanded(false)}>×</button>
+          <img src={message.imageUrl} alt="Enlarged image attachment" onClick={event => event.stopPropagation()} />
+        </div>, document.body
+      )}
     </div>
   );
 });

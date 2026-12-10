@@ -39,5 +39,6 @@ export function useSocket(serverUrl:string){
  },[socket,append]);
  const sendMessage=useCallback((text:string,replyTo?:string)=>send({text,replyTo}),[send]);
  const sendVoiceMessage=useCallback((voiceUrl:string,voiceDuration:number,voiceSize:number,replyTo?:string,cloudinaryPublicId?:string)=>send({voiceUrl,voiceDuration,voiceSize,replyTo,cloudinaryPublicId}),[send]);
- return {socket,messages,sendMessage,sendVoiceMessage,onlineUsers,connected,typingCount,presence,syncError};
+ const sendImageMessage=useCallback((imageUrl:string,imagePublicId:string,replyTo?:string,text?:string)=>send({imageUrl,imagePublicId,replyTo,text}),[send]);
+ return {socket,messages,sendMessage,sendVoiceMessage,sendImageMessage,onlineUsers,connected,typingCount,presence,syncError};
 }

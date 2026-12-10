@@ -1,6 +1,6 @@
 # Karakkambi
 
-Real-time anonymous chat with text and voice messaging.
+Real-time anonymous chat with text, voice, and image messaging.
 
 ## Overview
 
@@ -25,7 +25,7 @@ This repository contains only the client application. A compatible backend is re
 - **Live chat:** `src/hooks/useSocket.ts` establishes the Socket.IO connection, listens for `new_message`, `online_count`, `user_joined`, and `user_left` events, and emits `send_message` payloads.
 - **Message history:** `src/services/messageService.ts` loads prior messages from the backend using an optional `cursor` parameter for pagination or scroll-based retrieval.
 - **Text messaging:** `src/constants.ts` defines the message length limit and client-side cooldown, and the chat UI prevents empty messages while enforcing a 500-character maximum.
-- **Voice messaging:** `src/hooks/useVoiceRecorder.ts` handles microphone permission, recording lifecycle, upload processing, and error states for audio messages.
+- **Media messaging:** `src/hooks/useVoiceRecorder.ts` handles audio recording and upload, while `src/services/imageUploadService.ts` handles image-only uploads (JPEG, PNG, WebP, or GIF; up to 10 MB).
 - **Reply support:** Message threads can reference a parent message using `replyTo`, enabling contextual conversation flows in both text and voice messages.
 - **Audio playback management:** `src/utils/audioManager.ts` coordinates playback so only one voice message plays at a time and stops playback when recording starts.
 - **Time and date formatting:** `src/utils/timeFormatter.ts` formats relative timestamps, date headers, and user-friendly display values.
@@ -67,7 +67,7 @@ This repository contains only the client application. A compatible backend is re
 - Node.js 18 or later
 - pnpm 9 or later
 - A compatible backend that provides the Socket.IO server, message history API, and upload-signature endpoint
-- Cloudinary or equivalent media storage service for voice-message delivery
+- Cloudinary media storage for voice and image delivery
 
 ### Installation
 

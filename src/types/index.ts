@@ -1,6 +1,7 @@
 export interface MessagePayload {
   text?: string
   imageUrl?: string
+  imagePublicId?: string
   stickerUrl?: string
   voiceUrl?: string
   voiceDuration?: number
