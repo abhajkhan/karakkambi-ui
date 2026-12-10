@@ -1,7 +1,7 @@
 import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import type { Message } from '../types';
 import { formatTimeOnly } from '../utils/timeFormatter';
-import { Play, Pause, Volume2 } from 'lucide-react';
+import { Play, Pause, Volume2, CornerUpLeft } from 'lucide-react';
 import { audioManager } from '../utils/audioManager';
 
 interface Props {
@@ -38,16 +38,17 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
   const didTrigger = useRef(false);
 
   // Flash highlight when this message is scrolled to
-  const triggerHighlight = () => {
+  const highlightTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const triggerHighlight = useCallback(() => {
     const el = bubbleRef.current;
     if (!el) return;
     el.classList.remove('msg-highlight');
     // Force reflow so re-adding the class restarts the animation
     void el.offsetHeight;
     el.classList.add('msg-highlight');
-    const timer = setTimeout(() => el.classList.remove('msg-highlight'), 1400);
-    return () => clearTimeout(timer);
-  };
+    if(highlightTimer.current)clearTimeout(highlightTimer.current);
+    highlightTimer.current=setTimeout(() => el.classList.remove('msg-highlight'), 1400);
+  }, []);
 
   // Expose triggerHighlight via a data attribute on the DOM element so the
   // parent can call it by looking up the element by id
@@ -56,7 +57,8 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
     if (el) {
       (el as HTMLElement & { __triggerHighlight?: () => void }).__triggerHighlight = triggerHighlight;
     }
-  }, [message.id]);
+    return()=>{if(el)delete (el as HTMLElement & {__triggerHighlight?:()=>void}).__triggerHighlight;if(highlightTimer.current)clearTimeout(highlightTimer.current);cancelAnimationFrame(rafId.current);};
+  }, [message.id,triggerHighlight]);
 
   // ---------- Audio playback ----------
   useEffect(() => {
@@ -113,7 +115,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
   };
 
   const formatAudioTime = (time: number): string => {
-    if (isNaN(time)) return '0:00';
+    if (!Number.isFinite(time)) return '0:00';
     const mins = Math.floor(time / 60);
     const secs = Math.floor(time % 60);
     return `${mins}:${secs.toString().padStart(2, '0')}`;
@@ -150,7 +152,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     // Only track primary pointer (left mouse / single finger)
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || (e.target instanceof Element && e.target.closest('button,a,input'))) return;
 
     pointerId.current = e.pointerId;
     startX.current = e.clientX;
@@ -160,7 +162,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
     currentDeltaX.current = 0;
 
     // Capture the pointer so we receive move/up even if finger moves off element
-    (e.target as Element).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
   }, []);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
@@ -248,11 +250,11 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
         className="flex justify-start mb-2 animate-fadeIn"
         style={{
           transform: 'translateX(0)',
-          willChange: 'transform',
+
         }}
       >
         <div
-          className="max-w-[85%] sm:max-w-md px-3 py-1.5 rounded-lg shadow-lg bg-gray-800/90 backdrop-blur-xl text-gray-100 border border-gray-700/50"
+          className="chat-bubble"
         >
 
           {/* Flex container that wraps. 
@@ -282,7 +284,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
               )}
               {message.replyTo && !repliedMessage && (
                 <div className="text-xs text-gray-400 border-l-2 border-blue-500 pl-2 mb-1">
-                  (Replied to a message that may have been deleted)
+                  Earlier message not loaded
                 </div>
               )}
 
@@ -298,6 +300,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
 
                   {/* Play/Pause Button */}
                   <button
+                    aria-label={isPlaying?'Pause voice message':'Play voice message'}
                     onClick={togglePlayPause}
                     className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-500 text-white transition-colors"
                   >
@@ -328,12 +331,13 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
                 </div>
               ) : (
                 /* Text Message */
-                message.text
+                message.text || (message.imageUrl || message.stickerUrl ? 'Media attachment (not supported in this version)' : 'Voice attachment expired')
               )}
             </div>
 
             {/* Timestamp: shows only time (e.g., "3:45 PM") */}
             <div className="mb-[-2px] ml-auto">
+              <button type="button" aria-label="Reply to message" className="text-gray-500 p-1" onClick={()=>onReply(message)}><CornerUpLeft size={13}/></button>
               <p className="text-[10px] text-gray-500 whitespace-nowrap">
                 {formatTimeOnly(message.createdAt)}
               </p>

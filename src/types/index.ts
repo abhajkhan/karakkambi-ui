@@ -13,8 +13,3 @@ export interface Message extends MessagePayload {
   id: string
   createdAt: string
 }
-
-
-export interface MessageResponseModel {
-  messages: Message[]
-}
