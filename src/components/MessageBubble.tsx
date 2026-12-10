@@ -2,7 +2,7 @@ import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import type { Message } from '../types';
 import { formatTimeOnly } from '../utils/timeFormatter';
-import { Play, Pause, Volume2, CornerUpLeft } from 'lucide-react';
+import { Play, Pause, Volume2 } from 'lucide-react';
 import { audioManager } from '../utils/audioManager';
 import './MessageBubble.css';
 
@@ -18,6 +18,7 @@ const SWIPE_MAX_PX = 100;          // maximum visual displacement
 const SWIPE_TRIGGER_RATIO = 0.30;  // must drag ≥30% of max to trigger reply
 const DIRECTION_LOCK_PX = 10;      // dead-zone before committing to horizontal/vertical
 const SPRING_BACK_MS = 250;        // snap-back transition duration
+const LONG_PRESS_MS = 500;
 
 export const MessageBubble = memo(function MessageBubble({ message, onReply, repliedMessage, scrollToMessage }: Props) {
   // --- Audio state ---
@@ -25,6 +26,7 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(message.voiceDuration ?? 0);
   const [isImageExpanded, setIsImageExpanded] = useState(false);
+  const [copyToast, setCopyToast] = useState('');
   const audioRef = useRef<HTMLAudioElement>(null);
 
   // --- Swipe refs (no re-renders during gesture) ---
@@ -39,6 +41,39 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
   const rafId = useRef(0);
   const currentDeltaX = useRef(0);
   const didTrigger = useRef(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressOrigin = useRef({ x: 0, y: 0 });
+
+  const cancelLongPress = useCallback(() => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  }, []);
+
+  const copyMessageText = useCallback(async () => {
+    const text = message.text?.trim();
+    if (!text) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand('copy');
+        textarea.remove();
+        if (!copied) throw new Error('Clipboard copy failed');
+      }
+      setCopyToast('Message copied to clipboard');
+    } catch {
+      setCopyToast('Could not copy message');
+    }
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setCopyToast(''), 1800);
+  }, [message.text]);
 
   // Flash highlight when this message is scrolled to
   const highlightTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -60,8 +95,8 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
     if (el) {
       (el as HTMLElement & { __triggerHighlight?: () => void }).__triggerHighlight = triggerHighlight;
     }
-    return()=>{if(el)delete (el as HTMLElement & {__triggerHighlight?:()=>void}).__triggerHighlight;if(highlightTimer.current)clearTimeout(highlightTimer.current);cancelAnimationFrame(rafId.current);};
-  }, [message.id,triggerHighlight]);
+    return()=>{if(el)delete (el as HTMLElement & {__triggerHighlight?:()=>void}).__triggerHighlight;if(highlightTimer.current)clearTimeout(highlightTimer.current);if(toastTimer.current)clearTimeout(toastTimer.current);cancelLongPress();cancelAnimationFrame(rafId.current);};
+  }, [message.id,triggerHighlight,cancelLongPress]);
 
   // ---------- Audio playback ----------
   useEffect(() => {
@@ -172,16 +207,20 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
     locked.current = 'none';
     didTrigger.current = false;
     currentDeltaX.current = 0;
+    pressOrigin.current = { x: e.clientX, y: e.clientY };
+    cancelLongPress();
+    if (message.text?.trim()) pressTimer.current = setTimeout(() => { void copyMessageText(); }, LONG_PRESS_MS);
 
     // Capture the pointer so we receive move/up even if finger moves off element
     e.currentTarget.setPointerCapture(e.pointerId);
-  }, []);
+  }, [cancelLongPress,copyMessageText,message.text]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     if (pointerId.current === null || e.pointerId !== pointerId.current) return;
 
     const dx = e.clientX - startX.current;
     const dy = e.clientY - startY.current;
+    if (Math.hypot(e.clientX - pressOrigin.current.x, e.clientY - pressOrigin.current.y) > DIRECTION_LOCK_PX) cancelLongPress();
 
     // Direction locking
     if (locked.current === 'none') {
@@ -202,10 +241,11 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
     rafId.current = requestAnimationFrame(() => {
       applySwipeTransform(rightDelta, 'none');
     });
-  }, [applySwipeTransform]);
+  }, [applySwipeTransform,cancelLongPress]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     if (pointerId.current === null || e.pointerId !== pointerId.current) return;
+    cancelLongPress();
 
     cancelAnimationFrame(rafId.current);
 
@@ -219,14 +259,15 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
     // Snap back
     resetSwipe();
     pointerId.current = null;
-  }, [message, onReply, resetSwipe]);
+  }, [message, onReply, resetSwipe,cancelLongPress]);
 
   const onPointerCancel = useCallback((e: React.PointerEvent) => {
     if (pointerId.current === null || e.pointerId !== pointerId.current) return;
+    cancelLongPress();
     cancelAnimationFrame(rafId.current);
     resetSwipe();
     pointerId.current = null;
-  }, [resetSwipe]);
+  }, [resetSwipe,cancelLongPress]);
 
   return (
     <div
@@ -352,7 +393,6 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
 
             {/* Timestamp: shows only time (e.g., "3:45 PM") */}
             <div className="mb-[-2px] ml-auto">
-              <button type="button" aria-label="Reply to message" className="text-gray-500 p-1" onClick={()=>onReply(message)}><CornerUpLeft size={13}/></button>
               <p className="text-[10px] text-gray-500 whitespace-nowrap">
                 {formatTimeOnly(message.createdAt)}
               </p>
@@ -366,6 +406,10 @@ export const MessageBubble = memo(function MessageBubble({ message, onReply, rep
           <button type="button" className="chat-image-viewer-close" aria-label="Close enlarged image" autoFocus onClick={() => setIsImageExpanded(false)}>×</button>
           <img src={message.imageUrl} alt="Enlarged image attachment" onClick={event => event.stopPropagation()} />
         </div>, document.body
+      )}
+      {copyToast && createPortal(
+        <div className="message-copy-toast" role="status" aria-live="polite">{copyToast}</div>,
+        document.body
       )}
     </div>
   );

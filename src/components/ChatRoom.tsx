@@ -17,6 +17,8 @@ const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_URL;
 
 export const ChatRoom = () => {
   const [inputMessage, setInputMessage] = useState('');
+  const inputMessageRef = useRef('');
+  const messageInputRef = useRef<HTMLInputElement>(null);
   const [replyTarget, setReplyTarget] = useState<Message | null>(null);
   const [historicalMessages, setHistoricalMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -84,6 +86,7 @@ export const ChatRoom = () => {
     nearBottom.current=true;
     scrollContainerRef.current?.scrollTo({top:scrollContainerRef.current.scrollHeight});
     setInputMessage('');
+    inputMessageRef.current = '';
     setReplyTarget(null);
     setValidationError(null);
     lastMessageTimeRef.current = now;
@@ -122,6 +125,7 @@ export const ChatRoom = () => {
       if (!result.success) throw new Error(result.error || 'Failed to send image');
       setReplyTarget(null);
       setInputMessage('');
+      inputMessageRef.current = '';
       setValidationError(null);
       lastMessageTimeRef.current = Date.now();
       nearBottom.current = true;
@@ -185,7 +189,13 @@ export const ChatRoom = () => {
     }, 350);
   }, []);
 
-  const suggest=(text:string)=>{if(!sending.current&&!inputMessage.trim()){setInputMessage(text);activity(true);}};
+  const suggest=(text:string)=>{
+    if(sending.current)return;
+    inputMessageRef.current=text;
+    setInputMessage(text);
+    activity(true);
+    messageInputRef.current?.focus();
+  };
   return (
     <LivingWorld recording={isVoiceRecording} connected={connected} presence={presence} messageCount={socketMessages.length} prompt={suggest}>
       <div className="living-chat">
@@ -213,7 +223,7 @@ export const ChatRoom = () => {
           {replyTarget&&<div className="chat-reply"><span>Replying to: {replyTarget.voiceUrl?'Voice message':replyTarget.text||'Earlier message'}</span><button type="button" aria-label="Cancel reply" onClick={()=>setReplyTarget(null)}><X size={18}/></button></div>}
           {isImageUploading&&<p className="chat-upload-status" role="status">Uploading image…</p>}
           {isVoiceRecording?<VoiceRecorder onVoiceMessage={handleVoiceMessage} replyTo={replyTarget?.id} onCancel={cancelVoiceRecording}/>:<form className="composer" onSubmit={handleSubmit}>
-            <input type="text" aria-label="Message" placeholder="Enthengilum para..." value={inputMessage} maxLength={MAX_MESSAGE_LENGTH} readOnly={isSending} onChange={e=>{setInputMessage(e.target.value);activity(Boolean(e.target.value.trim()));setValidationError(null)}} onBlur={stop} onKeyDown={e=>{if(e.key==='Enter'&&e.nativeEvent.isComposing)e.preventDefault()}} autoComplete="off"/>
+            <input ref={messageInputRef} type="text" aria-label="Message" placeholder="Enthengilum para..." value={inputMessage} maxLength={MAX_MESSAGE_LENGTH} readOnly={isSending} onChange={e=>{inputMessageRef.current=e.target.value;setInputMessage(e.target.value);activity(Boolean(e.target.value.trim()));setValidationError(null)}} onBlur={stop} onKeyDown={e=>{if(e.key==='Enter'&&e.nativeEvent.isComposing)e.preventDefault()}} autoComplete="off"/>
             <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose image" className="chat-image-input" onChange={handleImageSelection}/>
             <button type="button" aria-label="Upload image" title="Upload image" disabled={!connected||isSending} onClick={()=>imageInputRef.current?.click()}><ImagePlus size={19}/></button>
             <button type="button" aria-label="Record voice message" disabled={!connected||isSending} onClick={toggleVoiceRecording}><Mic size={19}/></button>
