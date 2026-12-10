@@ -1,5 +1,5 @@
 import { useTyping } from '../hooks/useTyping';
-import { LivingWorld, TypingMascot } from './LivingWorld';
+import { LivingWorld, OfflineMascot, TypingMascot } from './LivingWorld';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useSocket } from '../hooks/useSocket';
 import { getDateKey, formatDateForDisplay } from '../utils/timeFormatter';
@@ -11,6 +11,7 @@ import { mergeMessages } from '../utils/messages';
 import { get_messages } from '../services/messageService';
 import { MAX_MESSAGE_LENGTH, MESSAGE_COOLDOWN } from '../constants';
 import { uploadImage } from '../services/imageUploadService';
+import './ChatRoom.css';
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_URL;
 
@@ -24,6 +25,8 @@ export const ChatRoom = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
+  const [isAtHistoryTop, setIsAtHistoryTop] = useState(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
   const { messages: socketMessages, sendMessage, sendVoiceMessage, sendImageMessage, onlineUsers, connected, socket, typingCount, presence, syncError } = useSocket(SOCKET_SERVER_URL);
   const { activity, stop } = useTyping(socket, connected);
@@ -32,6 +35,7 @@ export const ChatRoom = () => {
   const isInitialLoadRef = useRef(true);
   const nearBottom=useRef(true), fetching=useRef(false), sending=useRef(false);
   const anchor=useRef<{id:string;top:number}|null>(null);
+  const pullStartY=useRef<number|null>(null);
   const [isSending,setIsSending]=useState(false);
   const lastMessageTimeRef = useRef<number>(0);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -47,16 +51,40 @@ export const ChatRoom = () => {
   },[]);
   const uniqueMessages=React.useMemo(()=>mergeMessages(historicalMessages,socketMessages),[historicalMessages,socketMessages]);
   const messageMap=React.useMemo(()=>new Map(uniqueMessages.map(m=>[m.id,m])),[uniqueMessages]);
-  const handleScroll=async()=>{
-    const el=scrollContainerRef.current;if(!el)return;
-    nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<120;
-    setShowScrollToBottom(!nearBottom.current);
-    if(el.scrollTop>24||fetching.current||isLoading||!hasMore||!uniqueMessages.length)return;
+  const loadOlderMessages = async () => {
+    if(fetching.current||isLoading||!hasMore||!uniqueMessages.length)return;
     fetching.current=true;
+    setIsLoadingOlder(true);
     const first=uniqueMessages[0];
     try{const page=await get_messages(first);setError(null);setHasMore(page.length===50);if(page.length){const node=document.getElementById('msg-'+first.id);if(node)anchor.current={id:first.id,top:node.getBoundingClientRect().top};setHistoricalMessages(prev=>mergeMessages(page,prev));}else anchor.current=null;}
     catch{anchor.current=null;setError('Could not load older messages. Scroll up to retry.');}
-    finally{fetching.current=false;}
+    finally{fetching.current=false;setIsLoadingOlder(false);const el=scrollContainerRef.current;if(el)setIsAtHistoryTop(el.scrollTop<=24);}
+  };
+  const refreshLatestMessages = async () => {
+    if(fetching.current)return;
+    fetching.current=true;
+    setError(null);
+    setIsLoading(true);
+    try{const page=await get_messages();setHistoricalMessages(page);setHasMore(page.length===50);nearBottom.current=true;}
+    catch{setError('Failed to load messages. Please refresh.');}
+    finally{fetching.current=false;setIsLoading(false);}
+  };
+  const handleScroll=()=>{
+    const el=scrollContainerRef.current;if(!el)return;
+    nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<120;
+    const reachedTop=el.scrollTop<=24;
+    setIsAtHistoryTop(reachedTop);
+    setShowScrollToBottom(!nearBottom.current);
+    if(connected&&reachedTop&&!fetching.current&&!isLoading&&hasMore&&uniqueMessages.length)void loadOlderMessages();
+  };
+  const beginPullToRefresh=(event:React.TouchEvent<HTMLDivElement>)=>{
+    pullStartY.current=event.currentTarget.scrollTop<=0?event.touches[0]?.clientY??null:null;
+  };
+  const finishPullToRefresh=(event:React.TouchEvent<HTMLDivElement>)=>{
+    const startY=pullStartY.current;
+    pullStartY.current=null;
+    const endY=event.changedTouches[0]?.clientY;
+    if(startY!==null&&endY!==undefined&&endY-startY>80&&!fetching.current)void refreshLatestMessages();
   };
   useLayoutEffect(()=>{
     const el=scrollContainerRef.current;if(!el||isLoading)return;
@@ -204,18 +232,20 @@ export const ChatRoom = () => {
           <h1 lang="ml">കരക്കമ്പി.</h1>
           <div className="status" role="status">{connected?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{connected?'Live':'Connecting'}</span></div>
         </header>
-        <div className="living-feed" ref={scrollContainerRef} onScroll={handleScroll}>
-          <div className="chat-feed-inner">
-            {isLoading&&<p className="chat-notice" role="status">Kambi load aavunnu...</p>}
-            {error&&<p className="chat-notice" role="alert">{error}</p>}
-            {!connected&&!isLoading&&<p className="chat-notice" role="status">Ayyo, kambi potti! Reconnecting...</p>}
-            {syncError&&<p className="chat-notice" role="status">Some messages missed. Refresh to reload.</p>}
-            {!isLoading&&!uniqueMessages.length&&<p className="chat-notice">Ellarum evide poyi? Enthengilum para!</p>}
-            {uniqueMessages.map((msg,index)=>{
-              const date=getDateSeparator(msg,uniqueMessages[index-1]);
-              return <React.Fragment key={msg.id}>{date&&<div className="living-date">{date}</div>}<MessageBubble message={msg} onReply={setReplyTarget} repliedMessage={msg.replyTo?messageMap.get(msg.replyTo):null} scrollToMessage={scrollToMessage}/></React.Fragment>;
-            })}
-          </div>
+        <div className="living-feed" ref={scrollContainerRef} onScroll={handleScroll} onTouchStart={beginPullToRefresh} onTouchEnd={finishPullToRefresh} onTouchCancel={()=>{pullStartY.current=null;}}>
+          {!connected?<OfflineMascot dialogue="Ayyo, kambi potti! Reconnecting... Swipe down to refresh."/>:error?.startsWith('Failed to load messages')?<OfflineMascot dialogue="Kambi load aayilla. Swipe down to try again."/>:<>
+            {isAtHistoryTop&&hasMore&&uniqueMessages.length>0&&<button type="button" className="chat-history-action" disabled={isLoadingOlder||isLoading} onClick={()=>void loadOlderMessages()}>{isLoadingOlder?'Loading older messages…':error?.startsWith('Could not load older')?'Retry loading older messages':'Load older messages'}</button>}
+            <div className="chat-feed-inner">
+              {isLoading&&<p className="chat-notice" role="status">Kambi load aavunnu...</p>}
+              {error&&<p className="chat-notice" role="alert">{error}</p>}
+              {syncError&&<p className="chat-notice" role="status">Some messages missed. Swipe down to reload.</p>}
+              {!isLoading&&!uniqueMessages.length&&<p className="chat-notice">Ellarum evide poyi? Enthengilum para!</p>}
+              {uniqueMessages.map((msg,index)=>{
+                const date=getDateSeparator(msg,uniqueMessages[index-1]);
+                return <React.Fragment key={msg.id}>{date&&<div className="living-date">{date}</div>}<MessageBubble message={msg} onReply={setReplyTarget} repliedMessage={msg.replyTo?messageMap.get(msg.replyTo):null} scrollToMessage={scrollToMessage}/></React.Fragment>;
+              })}
+            </div>
+          </>}
         </div>
         <footer className="chat-footer">
           {showScrollToBottom&&<button className="jump-bottom" type="button" aria-label="Latest messages" onClick={()=>{nearBottom.current=true;const el=scrollContainerRef.current;if(el)el.scrollTo({top:el.scrollHeight,behavior:'smooth'});}}><ArrowDown size={19}/></button>}
