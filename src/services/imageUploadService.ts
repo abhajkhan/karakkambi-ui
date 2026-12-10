@@ -20,6 +20,7 @@ export async function uploadImage(file: File): Promise<{ url: string; publicId: 
   formData.append('signature', signature.signature);
   formData.append('public_id', signature.public_id);
   formData.append('folder', 'chat_images');
+  formData.append('transformation', signature.transformation);
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloud_name}/image/upload`, { method: 'POST', body: formData });
   if (!response.ok) throw new Error('Image upload failed. Try again.');
   const uploaded = await response.json();
