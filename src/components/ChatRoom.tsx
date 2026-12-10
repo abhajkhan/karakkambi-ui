@@ -204,7 +204,7 @@ export const ChatRoom = () => {
   };
 
   return (
-    <LivingWorld online={onlineUsers} connected={connected} typingCount={typingCount} presence={presence} messageCount={socketMessages.length} prompt={setInputMessage}>
+    <LivingWorld connected={connected} typingCount={typingCount} presence={presence} messageCount={socketMessages.length} prompt={setInputMessage}>
     <div
       className="living-chat relative w-full overflow-hidden"
       style={{
