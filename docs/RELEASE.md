@@ -11,3 +11,5 @@ Frozen frontend CI 48693430545 and backend CI 48693452215 passed with zero audit
 - [ ] Staging load/performance results recorded.
 - [ ] Backend-first deployment and rollback verified; release approval obtained.
 See DEPLOYMENT.md. No production credentials in client or test configuration.
+
+- [ ] Native share target (text, URL, image, discard, existing draft) and badge lifecycle tested on supported physical devices. See PWA.md.
