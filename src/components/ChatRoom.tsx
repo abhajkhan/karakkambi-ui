@@ -121,8 +121,8 @@ export const ChatRoom = () => {
   };
 
   // Handle voice message
-  const handleVoiceMessage = async (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string) => {
-    const result = await sendVoiceMessage(voiceUrl, duration, size, replyTo, cloudinaryPublicId);
+  const handleVoiceMessage = async (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string, attachmentToken?: string) => {
+    const result = await sendVoiceMessage(voiceUrl, duration, size, replyTo, cloudinaryPublicId, attachmentToken);
     if (!result.success) {
       setValidationError(result.error || 'Failed to send voice message');
       throw new Error(result.error || 'Failed to send voice message');
@@ -149,7 +149,7 @@ export const ChatRoom = () => {
     stop();
     try {
       const uploaded = await uploadImage(file);
-      const result = await sendImageMessage(uploaded.url, uploaded.publicId, replyTarget?.id, inputMessage.trim() || undefined);
+      const result = await sendImageMessage(uploaded.url, uploaded.publicId, replyTarget?.id, inputMessage.trim() || undefined, uploaded.attachmentToken);
       if (!result.success) throw new Error(result.error || 'Failed to send image');
       setReplyTarget(null);
       setInputMessage('');
