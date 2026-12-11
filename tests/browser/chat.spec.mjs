@@ -24,14 +24,14 @@ test('theme persists, drafts are preserved and mood caption stays removed',async
  await expect(page.locator('.living-world')).toHaveClass(/\bday\b/);
  await page.reload();await expect(live(page)).toBeVisible();await expect(page.locator('.living-world')).toHaveClass(/\bday\b/);
  await page.getByRole('textbox',{name:'Message',exact:true}).fill('Keep my draft');
- await page.getByRole('button',{name:'Oru topic?'}).click();
+ await page.getByRole('button',{name:'Suggest a topic'}).click();
  await expect(page.getByRole('textbox',{name:'Message',exact:true})).toHaveValue('Keep my draft');
  await expect(page.locator('.pet-caption')).toHaveCount(0);
 });
 test('mobile composer fits and PWA manifest is available',async({page})=>{
  await page.setViewportSize({width:360,height:740});
  await open(page);
- for(const name of ['Message','Upload image','Record voice message','Send message']){
+ for(const name of ['Message','Suggest a topic','Upload image','Record voice message','Send message']){
  const element=name==='Message'?page.getByRole('textbox',{name,exact:true}):page.getByRole('button',{name,exact:true});
  await expect(element).toBeVisible();const rect=await element.boundingBox();
  expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.x+rect.width).toBeLessThanOrEqual(361);
@@ -68,7 +68,7 @@ test('initial viewport opens at latest message even when REST finishes before so
 
 test('Oru topic rotates suggestions without overwriting edited drafts',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);
- const input=page.getByRole('textbox',{name:'Message',exact:true}),topic=page.getByRole('button',{name:'Oru topic?'});
+ const input=page.getByRole('textbox',{name:'Message',exact:true}),topic=page.getByRole('button',{name:'Suggest a topic'});
  await topic.click();await expect(input).not.toHaveValue('');
  for(let i=0;i<6;i++){const previous=await input.inputValue();await topic.click();await expect(input).not.toHaveValue(previous);}
  const edited=(await input.inputValue())+' my thoughts';await input.fill(edited);await topic.click();await expect(input).toHaveValue(edited);
@@ -79,7 +79,7 @@ test('rapid mobile topic taps do not focus composer or resize chat',async({brows
  const context=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  try{
   const page=await context.newPage();await open(page);
-  const input=page.getByRole('textbox',{name:'Message',exact:true}),topic=page.getByRole('button',{name:'Oru topic?'});
+  const input=page.getByRole('textbox',{name:'Message',exact:true}),topic=page.getByRole('button',{name:'Suggest a topic'});
   const original=await topic.boundingBox();
   const worldHeight=await page.locator('.living-world').evaluate(el=>el.clientHeight);
   await page.evaluate(()=>{window.__topicFocusCount=0;document.querySelector('input[aria-label="Message"]').addEventListener('focus',()=>window.__topicFocusCount++);});
@@ -137,4 +137,22 @@ test('first installed launch invites notification opt-in once',async({page})=>{
  await expect(invitation).toBeVisible();expect(await page.evaluate(()=>window.__permissionRequests)).toBe(0);
  await invitation.getByRole('button',{name:'Maybe later'}).click();await expect(invitation).toHaveCount(0);
  await page.reload();await expect(live(page)).toBeVisible();await expect(invitation).toHaveCount(0);
+});
+
+test('composer has left mascot and right upload, rejects oversized files and cancels reply without losing draft',async({page})=>{
+ await page.setViewportSize({width:360,height:740});
+ const fixture={id:'abcdefabcdefabcdefabcdef',text:'Reply fixture',createdAt:new Date().toISOString()};
+ await page.route('**/api/messages*',route=>route.fulfill({json:{messages:[fixture]},headers:{'access-control-allow-origin':'http://localhost:5173'}}));
+ let uploads=0;await page.route('**/api/upload/image',route=>{uploads++;return route.abort()});
+ await open(page);
+ const field=page.locator('.composer-field'),mascot=field.getByRole('button',{name:'Suggest a topic'}),input=field.getByRole('textbox',{name:'Message'}),upload=field.getByRole('button',{name:'Upload image'});
+ const [m,i,u]=await Promise.all([mascot.boundingBox(),input.boundingBox(),upload.boundingBox()]);
+ expect(m.x+m.width).toBeLessThanOrEqual(i.x+1);expect(i.x+i.width).toBeLessThanOrEqual(u.x+1);
+ await expect(page.locator('.living-prompt')).toHaveCount(0);
+ await input.fill('Keep this draft');
+ const bubble=page.getByText('Reply fixture',{exact:true});await expect(bubble).toBeInViewport();
+ const box=await bubble.boundingBox();await page.mouse.move(box.x+8,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+65,box.y+box.height/2,{steps:5});await page.mouse.up();
+ await expect(page.getByRole('button',{name:'Cancel reply'})).toBeVisible();await page.getByRole('button',{name:'Cancel reply'}).click();await expect(page.locator('.chat-reply')).toHaveCount(0);await expect(input).toHaveValue('Keep this draft');
+ await page.locator('input[type=file]').setInputFiles({name:'too-large.png',mimeType:'image/png',buffer:Buffer.alloc(5*1024*1024+1)});
+ await expect(page.getByRole('alert')).toHaveText('Images must be 5 MB or smaller.');expect(uploads).toBe(0);
 });

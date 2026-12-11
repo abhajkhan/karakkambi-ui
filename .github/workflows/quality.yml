@@ -1,7 +1,7 @@
 name: Frontend quality
 on:
   push:
-    branches: [main, redesign/living-chatroom, phase-7/release-hardening]
+    branches: [main, redesign/living-chatroom, phase-7/release-hardening, fix/secure-media-composer]
   pull_request:
   workflow_dispatch:
 permissions:
