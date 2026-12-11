@@ -38,7 +38,7 @@ export function useSocket(serverUrl:string){
   catch{return {success:false,error:'Delivery unconfirmed. Retry the same message.'};}
  },[socket,append]);
  const sendMessage=useCallback((text:string,replyTo?:string)=>send({text,replyTo}),[send]);
- const sendVoiceMessage=useCallback((voiceUrl:string,voiceDuration:number,voiceSize:number,replyTo?:string,cloudinaryPublicId?:string)=>send({voiceUrl,voiceDuration,voiceSize,replyTo,cloudinaryPublicId}),[send]);
- const sendImageMessage=useCallback((imageUrl:string,imagePublicId:string,replyTo?:string,text?:string)=>send({imageUrl,imagePublicId,replyTo,text}),[send]);
+ const sendVoiceMessage=useCallback((voiceUrl:string,voiceDuration:number,voiceSize:number,replyTo?:string,cloudinaryPublicId?:string,attachmentToken?:string)=>send({voiceUrl,voiceDuration,voiceSize,replyTo,cloudinaryPublicId,attachmentToken}),[send]);
+ const sendImageMessage=useCallback((imageUrl:string,imagePublicId:string,replyTo?:string,text?:string,attachmentToken?:string)=>send({imageUrl,imagePublicId,replyTo,text,attachmentToken}),[send]);
  return {socket,messages,sendMessage,sendVoiceMessage,sendImageMessage,onlineUsers,connected,typingCount,presence,syncError};
 }

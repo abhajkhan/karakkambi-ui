@@ -5,7 +5,6 @@ import { NotificationSettings } from './NotificationSettings';
 import './LivingWorld.css';
 
 const prompts = ['Oru gossip paranjalo?', 'Chaya or coffee?', 'Worst college memory?', 'Oru unpopular opinion para.', 'Innathe highlight entha?'];
-const moods = ['Enthada?', 'Enikku ikkili aavunnu!', 'Ninakku vere pani ille?', 'Okay, nammal friends aanu.'];
 type Theme = 'auto' | 'day' | 'night';
 type Presence = { kind: 'join' | 'leave'; sequence: number } | null;
 const read = (key: string) => { try { return localStorage.getItem('karakkambi.' + key) } catch { return null } };
@@ -16,7 +15,7 @@ function Ghost({ mood = 0 }: { mood?: number }) { return <svg viewBox="0 0 110 1
 export function OfflineMascot({ dialogue }: { dialogue: string }) { return <div className="chat-offline-wrap"><div className="chat-offline-state" role="status"><div className="chat-offline-ghost"><Ghost mood={1} /></div><p>{dialogue}</p></div></div> }
 export function LivingWorld({ children, connected, presence, messageCount, prompt, recording }: { children: ReactNode; recording: boolean; connected: boolean; presence: Presence; messageCount: number; prompt: (s: string) => void }) {
     const [mode, setMode] = useState<Theme>(savedTheme), [hour, setHour] = useState(() => new Date().getHours()), [hidden, setHidden] = useState(document.hidden);
-    const [fx, setFx] = useState(() => read('fx') === '1'), [ambient, setAmbient] = useState(() => read('ambient') === '1'), [unlocked, setUnlocked] = useState(false), [mood, setMood] = useState(0), [event, setEvent] = useState('');
+    const [fx, setFx] = useState(() => read('fx') === '1'), [ambient, setAmbient] = useState(() => read('ambient') === '1'), [unlocked, setUnlocked] = useState(false), [event, setEvent] = useState('');
     const day = mode === 'day' || (mode === 'auto' && hour >= 6 && hour < 18);
     const audio = useRef<AudioContext | null>(null), lastCount = useRef(messageCount), lastPresence = useRef<Presence>(null), lastSound = useRef(0);
     const sound = useCallback((notes: number[], gain = .055) => { const c = audio.current; if (!fx || recording || document.hidden || !c || c.state !== 'running') return; const now = c.currentTime; if (now - lastSound.current < .055) return; lastSound.current = now; notes.forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = now + i * .085; o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .78, t + .14); g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(gain, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g); g.connect(c.destination); o.onended = () => { o.disconnect(); g.disconnect() }; o.start(t); o.stop(t + .21) }) }, [fx, recording]);
@@ -34,7 +33,7 @@ export function LivingWorld({ children, connected, presence, messageCount, promp
         <Landscape />
         <div className="living-tools"><NotificationSettings /><button type="button" aria-label={'Theme: ' + mode + '. Change theme'} onClick={changeTheme}>{day ? <Sun size={15} /> : <Moon size={15} />}<span>{mode === 'auto' ? 'Auto' : day ? 'Day' : 'Night'}</span></button><button type="button" aria-label="Sound effects" aria-pressed={fx && unlocked} onClick={toggleFx}>{fx && unlocked ? <Volume2 size={15} /> : <VolumeX size={15} />}</button><button type="button" aria-label="Ambient sounds" aria-pressed={ambient && unlocked} onClick={toggleAmbient}><Music2 size={15} /><span>{ambient && unlocked ? 'On' : 'Off'}</span></button></div>
         {children}
-        {connected && <div className="living-side"><button type="button" className="living-pet" aria-label="Poke mascot" onPointerMove={move} onPointerLeave={e => { e.currentTarget.style.removeProperty('--eye-x'); e.currentTarget.style.removeProperty('--eye-y') }} onClick={() => { sound([760, 380, 900]) }}><Ghost mood={mood} /></button><button type="button" className="living-prompt" disabled={recording} onClick={() => prompt(prompts[Math.floor(Math.random() * prompts.length)])}><Sparkles size={13} /> Oru topic?</button></div>}
+        {connected && <div className="living-side"><button type="button" className="living-pet" aria-label="Poke mascot" onPointerMove={move} onPointerLeave={e => { e.currentTarget.style.removeProperty('--eye-x'); e.currentTarget.style.removeProperty('--eye-y') }} onClick={() => { sound([760, 380, 900]) }}><Ghost /></button><button type="button" className="living-prompt" disabled={recording} onClick={() => prompt(prompts[Math.floor(Math.random() * prompts.length)])}><Sparkles size={13} /> Oru topic?</button></div>}
         {connected && event && <div key={presence?.sequence} className="living-peek living-presence" role="status"><Ghost /><span>{event}</span></div>}
     </div>
 }

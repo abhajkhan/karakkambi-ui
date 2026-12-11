@@ -1,0 +1,5 @@
+# Frontend testing
+Node 22, pnpm install --frozen-lockfile, pnpm build, pnpm lint, node --experimental-strip-types --test tests/*.test.mjs, pnpm audit --audit-level moderate.
+## Browser workflow
+.github/workflows/browser.yml checks out a pinned backend revision and uses disposable MongoDB 7. The standard frontend GITHUB_TOKEN could not read the separate backend repository. Repository owner must configure Actions secret BROWSER_BACKEND_READ_TOKEN using a fine-grained credential restricted to backend repository Contents: read (or equivalent GitHub App token). Never commit credentials. CI deliberately fails without it rather than skipping tests. 
+Candidate Playwright dependency is temporarily resolved in CI until lockfile is verified and committed. Test cases: independent chat sessions, typing, duplicate rendering, reload/reconnect, draft protection, theme persistence, absent mood caption, composer bounds at 360px, manifest. Chromium emulation is not physical iOS/Android testing. Real Cloudinary and push delivery need staging. Performance targets (LCP <=2.5s, INP <=200ms, CLS <=0.1) are proposed, not measured.

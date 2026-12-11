@@ -4,7 +4,7 @@ import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { audioManager } from '../utils/audioManager';
 
 interface Props {
-  onVoiceMessage: (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string) => Promise<void>;
+  onVoiceMessage: (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string, attachmentToken?: string) => Promise<void>;
   replyTo?: string | null;
   onCancel: () => void;
 }
