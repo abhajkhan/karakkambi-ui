@@ -333,7 +333,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ publicId, timestamp })
+        body: JSON.stringify({ publicId, timestamp, noOverwrite: true })
       });
 
       if (!signatureResponse.ok) {
@@ -349,6 +349,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
       formData.append('timestamp', signatureData.timestamp.toString());
       formData.append('signature', signatureData.signature);
       formData.append('public_id', signatureData.public_id);
+  if (signatureData.overwrite === false) formData.append('overwrite', 'false');
       formData.append('folder', 'voice_messages');
 
       // Upload to Cloudinary

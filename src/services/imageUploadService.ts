@@ -9,7 +9,7 @@ export async function uploadImage(file: File): Promise<{ url: string; publicId: 
   const timestamp = Math.floor(Date.now() / 1000);
   const signatureResponse = await fetch(`${backendUrl}/api/upload/image-signature`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ publicId, timestamp })
+    body: JSON.stringify({ publicId, timestamp, noOverwrite: true })
   });
   if (!signatureResponse.ok) throw new Error('Could not prepare image upload. Try again.');
   const signature = await signatureResponse.json();
@@ -19,6 +19,7 @@ export async function uploadImage(file: File): Promise<{ url: string; publicId: 
   formData.append('timestamp', String(signature.timestamp));
   formData.append('signature', signature.signature);
   formData.append('public_id', signature.public_id);
+  if (signature.overwrite === false) formData.append('overwrite', 'false');
   formData.append('folder', 'chat_images');
   formData.append('transformation', signature.transformation);
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloud_name}/image/upload`, { method: 'POST', body: formData });
