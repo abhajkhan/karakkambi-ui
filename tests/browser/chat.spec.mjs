@@ -92,3 +92,28 @@ test('rapid mobile topic taps do not focus composer or resize chat',async({brows
   await input.focus();await topic.tap();await expect(input).toBeFocused();
  }finally{await context.close();}
 });
+
+test('swiping beyond the oldest message preserves chat history and viewport',async({browser,baseURL})=>{
+ const context=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ try{
+  const page=await context.newPage();const now=Date.now();
+  const messages=Array.from({length:40},(_,i)=>({id:(i+1).toString(16).padStart(24,'0'),text:'Oldest fixture '+i,createdAt:new Date(now-40000+i*1000).toISOString()}));
+  let historyRequests=0;
+  await page.route('**/api/messages*',route=>{historyRequests++;return route.fulfill({json:{messages},headers:{'access-control-allow-origin':'http://localhost:5173'}});});
+  await open(page);const feed=page.locator('.living-feed');
+  await expect(page.getByText('Oldest fixture 39',{exact:true})).toBeInViewport();
+  await feed.evaluate(el=>{el.scrollTop=0});
+  await expect(page.getByText('Oldest fixture 0',{exact:true})).toBeInViewport();
+  const before=historyRequests;
+  for(let i=0;i<3;i++)await feed.evaluate(el=>{
+    const start=new Touch({identifier:1,target:el,clientX:100,clientY:180});
+    const end=new Touch({identifier:1,target:el,clientX:100,clientY:350});
+    el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[start],changedTouches:[start]}));
+    el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[end]}));
+  });
+  await expect(page.getByText('Oldest fixture 0',{exact:true})).toBeInViewport();
+  await expect(page.getByText('Oldest fixture 39',{exact:true})).toHaveCount(1);
+  expect(historyRequests).toBe(before);
+  expect(await feed.evaluate(el=>el.scrollTop)).toBeLessThan(5);
+ }finally{await context.close();}
+});

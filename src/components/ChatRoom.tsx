@@ -74,7 +74,7 @@ export const ChatRoom = () => {
     finally{fetching.current=false;setIsLoadingOlder(false);const el=scrollContainerRef.current;if(el)setIsAtHistoryTop(el.scrollTop<=24);}
   };
   const refreshLatestMessages = async () => {
-    if(fetching.current)return;
+    if(fetching.current||isLoading)return;
     fetching.current=true;
     setError(null);
     setIsLoading(true);
@@ -90,14 +90,16 @@ export const ChatRoom = () => {
     setShowScrollToBottom(!nearBottom.current);
     if(connected&&reachedTop&&!nearBottom.current&&!fetching.current&&!isLoading&&hasMore&&uniqueMessages.length)void loadOlderMessages();
   };
+  // Pull-to-retry is reserved for recovery, never normal history browsing.
+  const canRetryHistory=Boolean(error?.startsWith('Failed to load messages')||syncError);
   const beginPullToRefresh=(event:React.TouchEvent<HTMLDivElement>)=>{
-    pullStartY.current=event.currentTarget.scrollTop<=0?event.touches[0]?.clientY??null:null;
+    pullStartY.current=!isLoading&&!fetching.current&&event.touches.length===1&&event.currentTarget.scrollTop<=0&&canRetryHistory?event.touches[0]?.clientY??null:null;
   };
   const finishPullToRefresh=(event:React.TouchEvent<HTMLDivElement>)=>{
     const startY=pullStartY.current;
     pullStartY.current=null;
     const endY=event.changedTouches[0]?.clientY;
-    if(startY!==null&&endY!==undefined&&endY-startY>80&&!fetching.current)void refreshLatestMessages();
+    if(startY!==null&&endY!==undefined&&endY-startY>80&&canRetryHistory&&!isLoading&&!fetching.current)void refreshLatestMessages();
   };
   useLayoutEffect(()=>{
     const el=scrollContainerRef.current;
@@ -275,12 +277,12 @@ export const ChatRoom = () => {
           <div className="status" role="status">{connected?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{connected?'Live':'Connecting'}</span></div>
         </header>
         <div className="living-feed" ref={scrollContainerRef} onScroll={handleScroll} onTouchStart={beginPullToRefresh} onTouchEnd={finishPullToRefresh} onTouchCancel={()=>{pullStartY.current=null;}}>
-          {!connected?<OfflineMascot dialogue="Ayyo, kambi potti! Reconnecting... Swipe down to refresh."/>:error?.startsWith('Failed to load messages')?<OfflineMascot dialogue="Kambi load aayilla. Swipe down to try again."/>:<>
+          {!connected?<OfflineMascot dialogue="Ayyo, kambi potti! Reconnecting..."/>:error?.startsWith('Failed to load messages')?<OfflineMascot dialogue="Kambi load aayilla. Swipe down to try again."/>:<>
             {isAtHistoryTop&&hasMore&&uniqueMessages.length>0&&<button type="button" className="chat-history-action" disabled={isLoadingOlder||isLoading} onClick={()=>void loadOlderMessages()}>{isLoadingOlder?'Loading older messages…':error?.startsWith('Could not load older')?'Retry loading older messages':'Load older messages'}</button>}
             <div className="chat-feed-inner" ref={feedInnerRef}>
               {isLoading&&<p className="chat-notice" role="status">Kambi load aavunnu...</p>}
               {error&&<p className="chat-notice" role="alert">{error}</p>}
-              {syncError&&<p className="chat-notice" role="status">Some messages missed. Swipe down to reload.</p>}
+              {syncError&&<p className="chat-notice" role="status">Some messages missed. <button type="button" onClick={()=>void refreshLatestMessages()} disabled={isLoading}>Reload latest messages</button></p>}
               {!isLoading&&!uniqueMessages.length&&<p className="chat-notice">Ellarum evide poyi? Enthengilum para!</p>}
               {uniqueMessages.map((msg,index)=>{
                 const date=getDateSeparator(msg,uniqueMessages[index-1]);
