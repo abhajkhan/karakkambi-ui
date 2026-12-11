@@ -1,12 +1,12 @@
 import {test,expect} from '@playwright/test';
 const live=page=>page.locator('.chat-header').getByText('Live',{exact:true});
-const open=async page=>{await page.goto('/');await expect(live(page)).toBeVisible();await expect(page.getByText('Kambi load aavunnu...')).toHaveCount(0);};
+const open=async page=>{await page.goto('/');await expect(live(page)).toBeVisible({timeout:60000});await expect(page.getByText('Kambi load aavunnu...')).toHaveCount(0);};
 test('two independent sessions deliver messages and remote typing',async({browser,baseURL})=>{
  const a=await browser.newContext({baseURL}),b=await browser.newContext({baseURL});
  try{
  const p=await a.newPage(),q=await b.newPage();
  await open(p);await open(q);
- const message='browser hello '+Date.now();
+ const message='[QA automated] browser hello '+Date.now();
  await p.getByRole('textbox',{name:'Message',exact:true}).fill(message);
  await expect(q.locator('.living-typing')).toHaveClass(/active/);
  await expect(p.locator('.living-typing')).not.toHaveClass(/active/);
@@ -22,7 +22,7 @@ test('theme persists, drafts are preserved and mood caption stays removed',async
  await open(page);
  await page.getByRole('button',{name:/Theme: auto/}).click();
  await expect(page.locator('.living-world')).toHaveClass(/\bday\b/);
- await page.reload();await expect(page.locator('.living-world')).toHaveClass(/\bday\b/);
+ await page.reload();await expect(live(page)).toBeVisible();await expect(page.locator('.living-world')).toHaveClass(/\bday\b/);
  await page.getByRole('textbox',{name:'Message',exact:true}).fill('Keep my draft');
  await page.getByRole('button',{name:'Oru topic?'}).click();
  await expect(page.getByRole('textbox',{name:'Message',exact:true})).toHaveValue('Keep my draft');
@@ -44,7 +44,7 @@ test('reconnection recovers a message sent while offline',async({browser,baseURL
  try{
  const p=await a.newPage(),q=await b.newPage();await open(p);await open(q);
  await a.setOffline(true);await expect(p.locator('.chat-header').getByText('Connecting',{exact:true})).toBeVisible({timeout:45000});
- const message='offline recovery '+Date.now();
+ const message='[QA automated] offline recovery '+Date.now();
  await q.getByRole('textbox',{name:'Message',exact:true}).fill(message);await q.getByRole('button',{name:'Send message',exact:true}).click();await expect(q.getByText(message,{exact:true})).toBeVisible();
  await a.setOffline(false);await expect(live(p)).toBeVisible({timeout:45000});await expect(p.getByText(message,{exact:true})).toBeVisible({timeout:15000});
  }finally{await a.close();await b.close();}

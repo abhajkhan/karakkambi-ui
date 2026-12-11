@@ -8,7 +8,7 @@ export async function readSharedDraft():Promise<SharedDraft|null>{
  const cache=await caches.open('karakkambi-share-v1'),key=new URL('/__shared/'+id,location.origin);key.searchParams.set('at',at);
  const response=await cache.match(key.href);if(!response){history.replaceState(null,'',url);throw new Error('Shared content unavailable. Share it again.');}
  const data=await response.formData();const consumed=await cache.delete(key.href);history.replaceState(null,'',url);if(!consumed)throw new Error('Shared content already opened. Share it again.');
- const image=data.get('image');return {text:String(data.get('text')||''),image:image instanceof File?image:undefined};
+ const image=data.get('image');return {text:String(data.get('text')||'').replace(/\r\n/g,'\n'),image:image instanceof File?image:undefined};
 }
 // A single consumer promise prevents React StrictMode from consuming twice.
 let pending:Promise<SharedDraft|null>|undefined;
