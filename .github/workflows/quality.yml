@@ -42,9 +42,11 @@ jobs:
         run: |
           pnpm update --lockfile-only
           pnpm audit --fix --audit-level moderate || true
+          node -e 'const fs=require("fs"),p=require("./package.json");p.pnpm??={};p.pnpm.overrides??={};p.pnpm.overrides["terser@>=5.0.0 <5.51.3"]="5.51.3";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
           pnpm install --no-frozen-lockfile
       - name: Verify candidate
         run: |
+          pnpm audit --audit-level moderate
           pnpm build
           pnpm lint
           node --experimental-strip-types --test tests/*.test.mjs
