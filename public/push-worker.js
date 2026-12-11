@@ -4,7 +4,8 @@ self.addEventListener('push',event=>{
   // No previews: anonymous chat text never appears on a lock screen.
   await self.registration.showNotification('Karakkambi 👻',{
    body:'Dhe, kambi active aayi! New messages in the chatroom.',
-   icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',
+   icon:'/icons/icon-192.png',
+   badge:'/icons/badge-monochrome.png', // The small status bar/panel icon (Transparent + White only!)   
    tag:'karakkambi-chat',renotify:false,data:{url:'/'}
   });
  })());
