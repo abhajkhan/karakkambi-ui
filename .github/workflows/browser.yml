@@ -1,0 +1,60 @@
+name: Browser integration
+on:
+  push:
+    branches: [phase-7/release-hardening]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: abhajkhan/karakkambi-backend
+          ref: a9f03b68247b7f0ff056b1cad0ee01271e2dfa09
+          path: test-backend
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare Playwright dependency candidate
+        run: |
+          pnpm add -D --save-exact @playwright/test
+          pnpm audit --audit-level moderate
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+        env:
+          VITE_SOCKET_URL: http://localhost:4000
+      - name: Start isolated backend
+        working-directory: test-backend
+        env:
+          MONGO_URI: mongodb://127.0.0.1:27017/karakkambi_browser_ci
+          PORT: '4000'
+          CLIENT_URL: http://localhost:5173
+        run: |
+          npm ci
+          npm start > /tmp/karakkambi-browser-backend.log 2>&1 &
+          for i in {1..30}; do curl --fail --silent http://localhost:4000/health && exit 0; sleep 1; done
+          cat /tmp/karakkambi-browser-backend.log
+          exit 1
+      - run: pnpm exec playwright test
+      - name: Capture browser test dependency lockfile
+        if: always()
+        run: |
+          node -e 'const fs=require("fs");for(const f of ["package.json","pnpm-lock.yaml"]){const s=fs.readFileSync(f,"utf8");for(let i=0;i<s.length;i+=1000)console.log("CHUNK "+f+" "+JSON.stringify(s.slice(i,i+1000)));console.log("END "+f+" "+s.length)}'

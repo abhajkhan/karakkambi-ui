@@ -1,0 +1,51 @@
+import {test,expect} from '@playwright/test';
+const live=page=>page.locator('.chat-header').getByText('Live',{exact:true});
+const open=async page=>{await page.goto('/');await expect(live(page)).toBeVisible();await expect(page.getByText('Kambi load aavunnu...')).toHaveCount(0);};
+test('two independent sessions deliver messages and remote typing',async({browser,baseURL})=>{
+ const a=await browser.newContext({baseURL}),b=await browser.newContext({baseURL});
+ try{
+ const p=await a.newPage(),q=await b.newPage();
+ await open(p);await open(q);
+ const message='browser hello '+Date.now();
+ await p.getByRole('textbox',{name:'Message',exact:true}).fill(message);
+ await expect(q.locator('.living-typing')).toHaveClass(/active/);
+ await expect(p.locator('.living-typing')).not.toHaveClass(/active/);
+ await p.getByRole('button',{name:'Send message',exact:true}).click();
+ await expect(q.getByText(message,{exact:true})).toBeVisible();
+ await expect(p.getByText(message,{exact:true})).toHaveCount(1);
+ await expect(p.getByRole('textbox',{name:'Message',exact:true})).toHaveValue('');
+ await expect(q.locator('.living-typing')).not.toHaveClass(/active/);
+ await q.reload();await expect(q.getByText(message,{exact:true})).toBeVisible();
+ }finally{await a.close();await b.close();}
+});
+test('theme persists, drafts are preserved and mood caption stays removed',async({page})=>{
+ await open(page);
+ await page.getByRole('button',{name:/Theme: auto/}).click();
+ await expect(page.locator('.living-world')).toHaveClass(/\bday\b/);
+ await page.reload();await expect(page.locator('.living-world')).toHaveClass(/\bday\b/);
+ await page.getByRole('textbox',{name:'Message',exact:true}).fill('Keep my draft');
+ await page.getByRole('button',{name:'Oru topic?'}).click();
+ await expect(page.getByRole('textbox',{name:'Message',exact:true})).toHaveValue('Keep my draft');
+ await expect(page.locator('.pet-caption')).toHaveCount(0);
+});
+test('mobile composer fits and PWA manifest is available',async({page})=>{
+ await page.setViewportSize({width:360,height:740});
+ await open(page);
+ for(const name of ['Message','Upload image','Record voice message','Send message']){
+ const element=name==='Message'?page.getByRole('textbox',{name,exact:true}):page.getByRole('button',{name,exact:true});
+ await expect(element).toBeVisible();const rect=await element.boundingBox();
+ expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.x+rect.width).toBeLessThanOrEqual(361);
+ }
+ const response=await page.request.get('/manifest.json');expect(response.ok()).toBeTruthy();expect((await response.json()).display).toBe('standalone');
+ await expect(page.getByRole('button',{name:'Notification settings'})).toBeVisible();
+});
+test('reconnection recovers a message sent while offline',async({browser,baseURL})=>{
+ const a=await browser.newContext({baseURL}),b=await browser.newContext({baseURL});
+ try{
+ const p=await a.newPage(),q=await b.newPage();await open(p);await open(q);
+ await a.setOffline(true);await expect(p.locator('.chat-header').getByText('Connecting',{exact:true})).toBeVisible({timeout:45000});
+ const message='offline recovery '+Date.now();
+ await q.getByRole('textbox',{name:'Message',exact:true}).fill(message);await q.getByRole('button',{name:'Send message',exact:true}).click();await expect(q.getByText(message,{exact:true})).toBeVisible();
+ await a.setOffline(false);await expect(live(p)).toBeVisible({timeout:45000});await expect(p.getByText(message,{exact:true})).toBeVisible({timeout:15000});
+ }finally{await a.close();await b.close();}
+});
