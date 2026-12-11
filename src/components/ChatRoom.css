@@ -79,3 +79,5 @@
 .living-world .chat-reply button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:#544b651a;color:var(--bubble-ink);touch-action:manipulation;z-index:1}
 @media(max-width:600px){.living-world .chat-feed-inner{padding:10px 12px 12px}.living-world .chat-footer{padding-inline:8px}.living-world .composer{gap:4px}.living-world .composer-field button{width:44px;height:44px;min-width:44px}.living-world .composer>button{width:42px;height:44px}}
 @media(prefers-reduced-motion:reduce){.composer-mascot svg{animation:none}}
+
+.composer-field .composer-mascot{-webkit-tap-highlight-color:transparent;user-select:none}.composer-field:focus-within{box-shadow:0 0 0 2px var(--accent)}
