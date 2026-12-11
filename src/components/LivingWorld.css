@@ -4,3 +4,5 @@
 .living-world .living-prompt{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;flex:none;white-space:nowrap;min-height:40px}
 .living-world .living-prompt:active{scale:1;background:#ffffff38}
 @media(max-width:600px){.living-world .living-prompt{min-height:44px}}
+
+.notification-invitation .notification-later{background:transparent;color:#343445;border:1px solid #34344544}.notification-panel button{min-height:40px}

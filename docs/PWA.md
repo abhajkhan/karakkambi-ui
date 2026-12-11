@@ -10,3 +10,6 @@ The existing mascot is retained. Native launch uses SVG where supported and a di
 
 ## Quiet hours
 New subscriptions default to quiet hours off. Existing saved preferences remain unchanged. Quiet hours, when enabled, suppress background alerts from midnight to 6 AM local time. Grouped push notifications are batched for 10 seconds and subject to a two-minute cooldown; foreground sessions are suppressed. For testing, turn off quiet hours, background the receiving device, and send a message from a second device. The receiving OS must permit notifications.
+
+## Notification invitation
+On first supported installed launch (standalone display or iOS standalone) or the appinstalled event, users with default notification permission and no saved preferences receive a one-time invitation. Native permission is requested only on explicit Enable notifications click. Maybe later or outside dismissal persists the invitation marker per origin; storage clearing may reset it. Existing subscriptions and denied permissions are not prompted again. Notification settings also closes on outside pointer interaction and Escape.

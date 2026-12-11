@@ -117,3 +117,24 @@ test('swiping beyond the oldest message preserves chat history and viewport',asy
   expect(await feed.evaluate(el=>el.scrollTop)).toBeLessThan(5);
  }finally{await context.close();}
 });
+
+test('notification settings closes outside but stays open for internal interaction',async({page})=>{
+ await open(page);const trigger=page.getByRole('button',{name:'Notification settings'}),panel=page.getByRole('dialog',{name:'Notification settings'});
+ await trigger.click();await expect(panel).toBeVisible();
+ await panel.getByText('Private alerts, no message previews.').click();await expect(panel).toBeVisible();
+ await page.locator('.chat-header h1').click();await expect(panel).toHaveCount(0);await expect(trigger).toHaveAttribute('aria-expanded','false');
+ await trigger.click();await expect(panel).toBeVisible();await page.keyboard.press('Escape');await expect(panel).toHaveCount(0);
+});
+test('first installed launch invites notification opt-in once',async({page})=>{
+ await page.addInitScript(()=>{
+  const original=window.matchMedia.bind(window);
+  window.matchMedia=query=>query==='(display-mode: standalone)'?{...original(query),matches:true,addEventListener(){},removeEventListener(){}}:original(query);
+  Object.defineProperty(Notification,'permission',{configurable:true,get:()=> 'default'});
+  window.__permissionRequests=0;
+  Notification.requestPermission=async()=>{window.__permissionRequests++;return 'denied'};
+ });
+ await open(page);const invitation=page.getByRole('dialog',{name:'Enable message notifications'});
+ await expect(invitation).toBeVisible();expect(await page.evaluate(()=>window.__permissionRequests)).toBe(0);
+ await invitation.getByRole('button',{name:'Maybe later'}).click();await expect(invitation).toHaveCount(0);
+ await page.reload();await expect(live(page)).toBeVisible();await expect(invitation).toHaveCount(0);
+});
