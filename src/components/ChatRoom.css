@@ -92,3 +92,5 @@
   background: rgb(25 28 49 / 55%);
   font-size: 11px;
 }
+
+.chat-share-review{display:grid;gap:6px;padding:10px;border-radius:12px;background:var(--paper,#f8e8d5);color:var(--ink,#343445);max-height:32vh;overflow:auto;overflow-wrap:anywhere;font-size:13px}.chat-share-review textarea{width:100%;min-height:44px;max-height:90px;resize:vertical;border:1px solid currentColor;border-radius:8px;padding:6px;background:transparent;color:inherit}.chat-share-review>div{display:flex;justify-content:flex-end;gap:8px}.chat-share-review button{border:1px solid currentColor;border-radius:8px;padding:6px 10px}.chat-share-review button:disabled{opacity:.45}

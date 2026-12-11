@@ -1,3 +1,4 @@
+import {clearAppBadge} from './appBadge';
 const base=(import.meta.env.VITE_SOCKET_URL||'http://localhost:4000').replace(/\/$/,'')+'/api/push';
 const prefsKey='karakkambi.push.preferences';
 export const savedPreferences=():PushPrefs|null=>{try{return JSON.parse(localStorage.getItem(prefsKey)||'null')}catch{return null}};
@@ -19,4 +20,4 @@ export async function enablePush(prefs:PushPrefs){
  localStorage.setItem(prefsKey,JSON.stringify(prefs));window.dispatchEvent(new Event('karakkambi:push-change'));
  return sub;
 }
-export async function disablePush(){const sub=await currentSubscription();if(!sub)return;const t=localStorage.getItem(storageKey);try{if(t)await request('/unsubscribe',{endpoint:sub.endpoint,token:t});}finally{await sub.unsubscribe();localStorage.removeItem(storageKey);localStorage.removeItem(prefsKey);window.dispatchEvent(new Event('karakkambi:push-change'));}}
+export async function disablePush(){await clearAppBadge();const sub=await currentSubscription();if(!sub)return;const t=localStorage.getItem(storageKey);try{if(t)await request('/unsubscribe',{endpoint:sub.endpoint,token:t});}finally{await sub.unsubscribe();localStorage.removeItem(storageKey);localStorage.removeItem(prefsKey);window.dispatchEvent(new Event('karakkambi:push-change'));}}

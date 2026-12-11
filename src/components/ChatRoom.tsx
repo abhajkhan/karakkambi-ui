@@ -10,6 +10,7 @@ import type { Message } from '../types/index'
 import { mergeMessages } from '../utils/messages';
 import { get_messages } from '../services/messageService';
 import { MAX_MESSAGE_LENGTH, MESSAGE_COOLDOWN } from '../constants';
+import {consumeShare, type SharedDraft} from '../services/shareInbox';
 import { uploadImage } from '../services/imageUploadService';
 import './ChatRoom.css';
 
@@ -42,6 +43,8 @@ export const ChatRoom = () => {
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [isImageUploading, setIsImageUploading] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const [shared,setShared]=useState<SharedDraft|null>(null);
+  useEffect(()=>{let active=true;void consumeShare().then(d=>{if(active&&d)setShared(d)}).catch(e=>{if(active)setValidationError(e instanceof Error?e.message:'Could not receive share')});return()=>{active=false};},[]);
 
   useEffect(()=>{const viewport=window.visualViewport;const resize=()=>document.documentElement.style.setProperty('--visual-height', (viewport?.height??window.innerHeight)+'px');resize();viewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);return()=>{viewport?.removeEventListener('resize',resize);window.removeEventListener('resize',resize);document.documentElement.style.removeProperty('--visual-height');};},[]);
   useEffect(()=>{
@@ -137,6 +140,9 @@ export const ChatRoom = () => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    await sendImageFile(file);
+  };
+  const sendImageFile = async (file:File, caption=inputMessage, fromShare=false) => {
     if (!connected || sending.current) return;
     const now = Date.now();
     if (now - lastMessageTimeRef.current < MESSAGE_COOLDOWN) {
@@ -149,11 +155,12 @@ export const ChatRoom = () => {
     stop();
     try {
       const uploaded = await uploadImage(file);
-      const result = await sendImageMessage(uploaded.url, uploaded.publicId, replyTarget?.id, inputMessage.trim() || undefined, uploaded.attachmentToken);
+      const result = await sendImageMessage(uploaded.url, uploaded.publicId, replyTarget?.id, caption.trim() || undefined, uploaded.attachmentToken);
       if (!result.success) throw new Error(result.error || 'Failed to send image');
       setReplyTarget(null);
-      setInputMessage('');
-      inputMessageRef.current = '';
+      if(fromShare)setShared(null);
+      else setInputMessage('');
+      if(!fromShare)inputMessageRef.current = '';
       setValidationError(null);
       lastMessageTimeRef.current = Date.now();
       nearBottom.current = true;
@@ -251,6 +258,7 @@ export const ChatRoom = () => {
           {showScrollToBottom&&<button className="jump-bottom" type="button" aria-label="Latest messages" onClick={()=>{nearBottom.current=true;const el=scrollContainerRef.current;if(el)el.scrollTo({top:el.scrollHeight,behavior:'smooth'});}}><ArrowDown size={19}/></button>}
           <TypingMascot count={connected?typingCount:0}/>
           {replyTarget&&<div className="chat-reply"><span>Replying to: {replyTarget.voiceUrl?'Voice message':replyTarget.text||'Earlier message'}</span><button type="button" aria-label="Cancel reply" onClick={()=>setReplyTarget(null)}><X size={18}/></button></div>}
+          {shared&&<section className="chat-share-review" aria-label="Review shared content"><strong>Share to Karakkambi</strong>{shared.image&&<span>Image: {shared.image.name}</span>}<textarea aria-label="Shared text" value={shared.text} onChange={e=>setShared({...shared,text:e.target.value})} disabled={isSending}/>{shared.text.length>MAX_MESSAGE_LENGTH&&<span role="alert">Shorten shared text to {MAX_MESSAGE_LENGTH} characters.</span>}<div><button type="button" disabled={isSending} onClick={()=>setShared(null)}>Discard</button>{shared.image?<button type="button" disabled={!connected||isSending||isVoiceRecording||shared.text.length>MAX_MESSAGE_LENGTH} onClick={()=>void sendImageFile(shared.image!,shared.text,true)}>Send image</button>:<button type="button" disabled={isSending||isVoiceRecording||Boolean(inputMessage.trim())||!shared.text.trim()||shared.text.length>MAX_MESSAGE_LENGTH} onClick={()=>{inputMessageRef.current=shared.text;setInputMessage(shared.text);setShared(null);messageInputRef.current?.focus()}}>Use in composer</button>}</div>{!shared.image&&inputMessage.trim()&&<span>Send or clear your existing draft first.</span>}</section>}
           {isImageUploading&&<p className="chat-upload-status" role="status">Uploading image…</p>}
           {isVoiceRecording?<VoiceRecorder onVoiceMessage={handleVoiceMessage} replyTo={replyTarget?.id} onCancel={cancelVoiceRecording}/>:<form className="composer" onSubmit={handleSubmit}>
             <input ref={messageInputRef} type="text" aria-label="Message" placeholder="Enthengilum para..." value={inputMessage} maxLength={MAX_MESSAGE_LENGTH} readOnly={isSending} onChange={e=>{inputMessageRef.current=e.target.value;setInputMessage(e.target.value);activity(Boolean(e.target.value.trim()));setValidationError(null)}} onBlur={stop} onKeyDown={e=>{if(e.key==='Enter'&&e.nativeEvent.isComposing)e.preventDefault()}} autoComplete="off"/>
