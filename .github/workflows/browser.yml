@@ -1,0 +1,47 @@
+name: Browser integration
+on:
+  push:
+    branches: [redesign/living-chatroom, phase-7/release-hardening]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: karakkambi-qa-browser
+  cancel-in-progress: false
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      QA_BACKEND_URL: https://qa-karakkambi-backend.onrender.com
+      VITE_SOCKET_URL: https://qa-karakkambi-backend.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level moderate
+      - name: Verify QA availability and local browser origin
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 --max-time 90 "$QA_BACKEND_URL/health"
+          curl --fail --silent --show-error --max-time 30 -D /tmp/qa-headers -o /dev/null -H 'Origin: http://localhost:5173' "$QA_BACKEND_URL/api/messages"
+          grep -Eiq '^access-control-allow-origin: http://localhost:5173[[:space:]]*$' /tmp/qa-headers || { echo 'QA backend must allow http://localhost:5173 for browser testing'; exit 1; }
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Chromium smoke test
+        env:
+          DEBUG: pw:browser
+        run: node --input-type=module -e 'import {chromium} from "@playwright/test";const b=await chromium.launch({channel:"chromium"});try{const p=await b.newPage();await p.goto("data:text/html,<h1>ready</h1>");if(await p.locator("h1").textContent()!=="ready")throw Error("Chromium smoke failed");}finally{await b.close();}'
+      - run: pnpm build
+      - run: pnpm exec playwright test
+        env:
+          DEBUG: pw:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-diagnostics
+          path: test-results/
+          retention-days: 3
+          if-no-files-found: ignore

@@ -4,7 +4,7 @@ import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { audioManager } from '../utils/audioManager';
 
 interface Props {
-  onVoiceMessage: (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string) => void;
+  onVoiceMessage: (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string, attachmentToken?: string) => Promise<void>;
   replyTo?: string | null;
   onCancel: () => void;
 }
@@ -38,7 +38,7 @@ export const VoiceRecorder: React.FC<Props> = ({ onVoiceMessage, replyTo, onCanc
   // Handle send – stop recording, then upload & send
   const handleSend = useCallback(async () => {
     if (isProcessing) return;
-    if (!state.isRecording && !state.isPaused) return;
+    if (!state.isRecording && !state.isPaused && !state.audioBlob) return;
 
     setIsProcessing(true);
     // Snapshot duration NOW before stopRecording resets state asynchronously.
@@ -49,7 +49,7 @@ export const VoiceRecorder: React.FC<Props> = ({ onVoiceMessage, replyTo, onCanc
     // clean up via cancelRecording() and exit early.
     let blob: Blob;
     try {
-      blob = await stopRecording();
+      blob = state.audioBlob ?? await stopRecording();
     } catch (stopError) {
       console.error('Error stopping recording:', stopError);
       cancelRecording(); // recorder state is unknown — clean up fully
@@ -63,15 +63,15 @@ export const VoiceRecorder: React.FC<Props> = ({ onVoiceMessage, replyTo, onCanc
     // the user no way to retry. Instead, let uploadRecording surface the error via
     // state.error and keep the recorder UI visible so the user can see what failed.
     try {
-      await uploadRecording(blob, replyTo || undefined, durationSnapshot);
-      onCancel(); // success — close the recorder
+      const sent=await uploadRecording(blob, replyTo || undefined, durationSnapshot);
+      if(sent)onCancel(); // success — close the recorder
     } catch (uploadError) {
       // uploadRecording already sets state.error internally — just log here.
       console.error('Error uploading recording:', uploadError);
     } finally {
       setIsProcessing(false);
     }
-  }, [state.isRecording, state.isPaused, state.duration, isProcessing, stopRecording, uploadRecording, replyTo, cancelRecording, onCancel]);
+  }, [state.isRecording, state.isPaused, state.duration, state.audioBlob, isProcessing, stopRecording, uploadRecording, replyTo, cancelRecording, onCancel]);
 
   // Handle cancel
   const handleCancel = useCallback(() => {
@@ -120,7 +120,7 @@ export const VoiceRecorder: React.FC<Props> = ({ onVoiceMessage, replyTo, onCanc
           </>
         )}
 
-        {!state.isRecording && !state.isPaused && !state.isUploading && (
+        {!state.isRecording && !state.isPaused && !state.isUploading && !state.audioBlob && !state.error && (
           <>
             <div className="w-3 h-3 rounded-full bg-gray-500 animate-pulse" />
             <span className="text-gray-400 text-sm font-medium">Starting...</span>
@@ -157,7 +157,7 @@ export const VoiceRecorder: React.FC<Props> = ({ onVoiceMessage, replyTo, onCanc
         )}
 
         {/* Send Button */}
-        {(state.isRecording || state.isPaused) && (
+        {(state.isRecording || state.isPaused || state.audioBlob) && (
           <button
             onClick={handleSend}
             disabled={isProcessing || state.isUploading}

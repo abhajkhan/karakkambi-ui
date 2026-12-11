@@ -1,6 +1,8 @@
 export interface MessagePayload {
+  attachmentToken?: string
   text?: string
   imageUrl?: string
+  imagePublicId?: string
   stickerUrl?: string
   voiceUrl?: string
   voiceDuration?: number
@@ -9,12 +11,7 @@ export interface MessagePayload {
   replyTo?: string | null
 }
 
-export interface Message extends MessagePayload {
+export interface Message extends Omit<MessagePayload, 'attachmentToken'> {
   id: string
   createdAt: string
-}
-
-
-export interface MessageResponseModel {
-  messages: Message[]
 }

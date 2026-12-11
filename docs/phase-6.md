@@ -1,0 +1,2 @@
+# Creative refinement
+Unified day/night tokens, Kerala-inspired scenery, expressive pointer-reactive mascot, in-flow typing indicator, accessible controls, consistent Manglish microcopy, remembered theme/audio preferences, and simplified responsive chat layout. Removed empty placeholders and unused timestamp/type helpers. Historical image/sticker fields are kept for compatibility and displayed as unsupported attachments rather than silently blank bubbles. Browser/device visual testing is still required.

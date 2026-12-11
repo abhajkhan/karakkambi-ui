@@ -21,7 +21,7 @@ interface UseVoiceRecorderReturn {
   reset: () => void;
 }
 
-export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string) => void): UseVoiceRecorderReturn => {
+export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: number, size: number, replyTo?: string, cloudinaryPublicId?: string, attachmentToken?: string) => Promise<void>): UseVoiceRecorderReturn => {
   const [state, setState] = useState<VoiceRecordingState>({
     isRecording: false,
     isPaused: false,
@@ -32,6 +32,8 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
     error: null
   });
 
+  const generation=useRef(0);
+  const uploaded=useRef<{blob:Blob;url:string;id:string;duration:number;attachmentToken?:string}|null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
@@ -73,6 +75,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
 
   // Cleanup function
   const cleanup = useCallback(() => {
+    generation.current++;uploaded.current=null;
     if (durationIntervalRef.current) {
       clearInterval(durationIntervalRef.current);
       durationIntervalRef.current = null;
@@ -94,6 +97,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
     try {
       setState(prev => ({ ...prev, error: null }));
 
+      const request=++generation.current;
       // Request microphone access
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -104,6 +108,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
         }
       });
 
+      if(request!==generation.current){stream.getTracks().forEach(t=>t.stop());return;}
       streamRef.current = stream;
 
       // Create MediaRecorder with low bitrate for efficiency
@@ -147,6 +152,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
       // Wait a bit for the recorder to actually start
       await new Promise(resolve => setTimeout(resolve, 100));
 
+      if(request!==generation.current)return;
       if (mediaRecorder.state !== 'recording') {
         throw new Error(`Failed to start recording. State: ${mediaRecorder.state}`);
       }
@@ -178,7 +184,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
         isPaused: false
       }));
     }
-  }, [startDurationTimer]);
+  }, [startDurationTimer, cleanup]);
 
   // Pause recording
   const pauseRecording = useCallback(() => {
@@ -227,6 +233,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
       // Set up the stop handler to resolve the promise
       recorder.onstop = () => {
         if (chunksRef.current.length === 0) {
+          cleanup();
           reject(new Error('No audio data recorded'));
           return;
         }
@@ -313,6 +320,8 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
     try {
       setState(prev => ({ ...prev, isUploading: true, uploadProgress: 0, error: null }));
 
+      const cached=uploaded.current;
+      if(cached?.blob===audioBlob){await onVoiceMessage?.(cached.url,cached.duration,audioBlob.size,replyTo,cached.id,cached.attachmentToken);uploaded.current=null;setState(prev=>({...prev,isUploading:false,uploadProgress:100,audioBlob:null,duration:0}));return cached.url;}
       // Generate unique public ID
       const publicId = `voice_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
       const timestamp = Math.floor(Date.now() / 1000);
@@ -324,7 +333,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ publicId, timestamp })
+        body: JSON.stringify({ publicId, timestamp, noOverwrite: true })
       });
 
       if (!signatureResponse.ok) {
@@ -340,6 +349,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
       formData.append('timestamp', signatureData.timestamp.toString());
       formData.append('signature', signatureData.signature);
       formData.append('public_id', signatureData.public_id);
+      if (signatureData.overwrite === false) formData.append('overwrite', 'false');
       formData.append('folder', 'voice_messages');
 
       // Upload to Cloudinary
@@ -362,9 +372,10 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
       const duration = finalDuration !== undefined ? finalDuration : state.duration;
       const size = audioBlob.size;
 
+      uploaded.current={blob:audioBlob,url:voiceUrl,id:cloudinaryPublicId,duration,attachmentToken:signatureData.attachmentToken};
       // Send voice message via callback
       if (onVoiceMessage) {
-        onVoiceMessage(voiceUrl, duration, size, replyTo, cloudinaryPublicId);
+        await onVoiceMessage(voiceUrl, duration, size, replyTo, cloudinaryPublicId, signatureData.attachmentToken);
       }
 
       setState(prev => ({
@@ -375,6 +386,7 @@ export const useVoiceRecorder = (onVoiceMessage?: (voiceUrl: string, duration: n
         duration: 0
       }));
 
+      uploaded.current=null;
       return voiceUrl;
 
     } catch (error) {
