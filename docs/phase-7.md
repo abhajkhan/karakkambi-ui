@@ -3,3 +3,6 @@ Branch created from visible main 3e736ee; incorporates newer redesign head fa2ab
 
 ## Regression testing
 Node 22 type stripping runs pure message merge tests without adding dependencies. CI also audits the pnpm lockfile, including development dependencies. Preserve existing draft when selecting a suggested topic. Browser-level testing follows separately.
+
+## Dependency remediation
+CI-generated manifest and lockfile committed after clean candidate audit and passing tests. Frozen installs restored; no audit exemptions. Patched Terser is explicitly pinned to resolve the Vite optional peer. pnpm is the authoritative package manager.
