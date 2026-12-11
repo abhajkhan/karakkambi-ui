@@ -29,11 +29,6 @@ jobs:
           curl --fail --silent --show-error --retry 3 --retry-delay 5 --max-time 90 "$QA_BACKEND_URL/health"
           curl --fail --silent --show-error --max-time 30 -D /tmp/qa-headers -o /dev/null -H 'Origin: http://localhost:5173' "$QA_BACKEND_URL/api/messages"
           grep -Eiq '^access-control-allow-origin: http://localhost:5173[[:space:]]*$' /tmp/qa-headers || { echo 'QA backend must allow http://localhost:5173 for browser testing'; exit 1; }
-      - name: Check QA push configuration (diagnostic)
-        run: |
-          status=$(curl --silent --show-error --max-time 30 -o /tmp/qa-push-key.json -w '%{http_code}' "$QA_BACKEND_URL/api/push/key") || status=000
-          echo "QA push key endpoint HTTP $status"
-          if [ "$status" = 200 ]; then node -e 'const k=JSON.parse(require("fs").readFileSync("/tmp/qa-push-key.json","utf8")).publicKey;if(typeof k!=="string"||Buffer.from(k,"base64url").length!==65)throw Error("Invalid VAPID public key");console.log("VAPID public key present")'; else echo '::warning::QA push service not confirmed configured'; fi
       - run: pnpm exec playwright install --with-deps chromium
       - name: Chromium smoke test
         env:

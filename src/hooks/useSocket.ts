@@ -12,8 +12,8 @@ export function useSocket(serverUrl:string){
  const append=useCallback((incoming:Message[])=>{if(!incoming.length)return;const merged=mergeMessages(last.current?[last.current]:[],incoming);last.current=merged.at(-1)??null;setMessages(prev=>mergeMessages(prev,incoming));},[]);
  useEffect(()=>{
   const s=io(serverUrl,{auth:{history:'rest'},transports:['websocket','polling'],tryAllTransports:true,reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1000,reconnectionDelayMax:10000,timeout:20000,autoConnect:false});
-  const foreground=()=>{if(s.connected)s.emit('push:foreground',document.visibilityState==='visible'&&document.hasFocus()?foregroundToken():null);};
-  const heartbeat=setInterval(foreground,20000);document.addEventListener('visibilitychange',foreground);window.addEventListener('focus',foreground);window.addEventListener('blur',foreground);window.addEventListener('karakkambi:push-change',foreground);
+  const foreground=()=>{if(s.connected)s.emit('push:foreground',document.hidden?null:foregroundToken());};
+  const heartbeat=setInterval(foreground,20000);document.addEventListener('visibilitychange',foreground);window.addEventListener('karakkambi:push-change',foreground);
   let sync:AbortController|null=null, hasConnected=false;
   const disconnect=()=>{sync?.abort();setConnected(false);setTypingCount(0);setOnlineUsers(0);setPresence(null)};
   s.on('connect',()=>{foreground();setConnected(true);sync?.abort();const controller=new AbortController();sync=controller;const checkpoint=last.current;const reconnect=hasConnected;hasConnected=true;void(async()=>{try{
@@ -29,7 +29,7 @@ export function useSocket(serverUrl:string){
   s.on('presence:leave',()=>setPresence(p=>({kind:'leave',sequence:(p?.sequence??0)+1})));
   s.on('online_count',(n:number)=>setOnlineUsers(n));
   setSocket(s);s.connect();
-  return()=>{clearInterval(heartbeat);document.removeEventListener('visibilitychange',foreground);window.removeEventListener('focus',foreground);window.removeEventListener('blur',foreground);window.removeEventListener('karakkambi:push-change',foreground);sync?.abort();s.removeAllListeners();s.disconnect();};
+  return()=>{clearInterval(heartbeat);document.removeEventListener('visibilitychange',foreground);window.removeEventListener('karakkambi:push-change',foreground);sync?.abort();s.removeAllListeners();s.disconnect();};
  },[serverUrl,append]);
  const send=useCallback(async(payload:MessagePayload):Promise<Result>=>{
   if(!socket?.connected)return {success:false,error:'Not connected to server'};
