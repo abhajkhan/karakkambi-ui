@@ -81,3 +81,6 @@
 @media(prefers-reduced-motion:reduce){.composer-mascot svg{animation:none}}
 
 .composer-field .composer-mascot{-webkit-tap-highlight-color:transparent;user-select:none}.composer-field:focus-within{box-shadow:0 0 0 2px var(--accent)}
+
+/* The rounded composer capsule provides the focus indicator; avoid a second rectangular ring. */
+.living-world .composer-field input[aria-label="Message"]:focus-visible{outline:none;box-shadow:none}
