@@ -7,3 +7,6 @@ Run node --experimental-strip-types --test tests/*.test.mjs. Worker tests execut
 
 ## Launch artwork
 The existing mascot is retained. Native launch uses SVG where supported and a directly rasterized 1024px PNG, not an enlarged 192px bitmap. The HTML startup placeholder uses SVG and disappears when React mounts. Native splash rendering and installed icon refresh are controlled by the OS/browser; update or reinstall on devices with cached artwork.
+
+## Notification troubleshooting
+New notification preferences default to quiet hours off; existing saved choices are preserved. Opening notification settings renews the backend subscription and reports API/ownership/configuration errors. The local display test checks OS notification rendering only, not remote delivery. To test remote delivery use two devices, enable grouped notifications, turn quiet hours off, background the receiver and send from the other device. Wait for 10-second batching and respect the 120-second cooldown. VAPID public/private keys and subject must be configured on the actual backend. Do not rotate keys casually. Never share private keys. Foreground suppression uses visibility and focus; failed provider delivery requires backend logs.
