@@ -6,7 +6,8 @@ function changeBadge(increment){
   const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
   const active=windows.some(c=>c.visibilityState==='visible'&&c.focused);
   const old=await cache.match(badgeKey);
-  const count=increment&&!active?Math.min(99,(Number(await old?.text())||0)+1):0;
+  const previous=Number(await old?.text());
+  const count=increment&&!active?Math.min(99,(Number.isSafeInteger(previous)&&previous>=0?previous:0)+1):0;
   await cache.put(badgeKey,new Response(String(count)));
   if(count&&typeof self.navigator.setAppBadge==='function')await self.navigator.setAppBadge(count);
   else if(!count&&typeof self.navigator.clearAppBadge==='function')await self.navigator.clearAppBadge();
