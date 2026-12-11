@@ -11,6 +11,7 @@ function rememberInvitation(){try{localStorage.setItem(invitationKey,'1')}catch{
 export function NotificationSettings(){
  const [open,setOpen]=useState(false),[invitation,setInvitation]=useState(false),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [frequency,setFrequency]=useState<PushPrefs['frequency']>(()=>savedPreferences()?.frequency??'grouped'),[quiet,setQuiet]=useState(()=>savedPreferences()?.quiet??false);
+ const [preview,setPreview]=useState(()=>{const prefs=savedPreferences();return prefs?prefs.preview===true:true});
  const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLElement>(null),invited=useRef(false);
  const shown=open||invitation;
  useEffect(()=>{
@@ -34,17 +35,18 @@ export function NotificationSettings(){
   return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);};
  },[shown]);
  const close=()=>{setOpen(false);setInvitation(false);setError('');};
- async function save(){setBusy(true);setError('');try{await enablePush({frequency,quiet,offset:new Date().getTimezoneOffset()});setEnabled(true);rememberInvitation();if(invitation)close();}catch(e){setError(e instanceof Error?e.message:'Could not enable notifications');}finally{setBusy(false);}}
+ async function save(){setBusy(true);setError('');try{await enablePush({frequency,quiet,preview,offset:new Date().getTimezoneOffset()});setEnabled(true);rememberInvitation();if(invitation)close();}catch(e){setError(e instanceof Error?e.message:'Could not enable notifications');}finally{setBusy(false);}}
  async function disable(){setBusy(true);setError('');try{await disablePush();setEnabled(false);}catch{setError('Could not confirm unsubscribe. Check browser notification settings.');}finally{setBusy(false);}}
  return <>
   <button ref={trigger} type="button" aria-label="Notification settings" aria-expanded={shown} aria-controls={shown?'notification-panel':undefined} onClick={()=>{if(shown)close();else{setError('');setOpen(true);}}}>{enabled?<Bell size={15}/>:<BellOff size={15}/>}</button>
   {shown&&<section ref={panel} id="notification-panel" className={'notification-panel'+(invitation?' notification-invitation':'')} role="dialog" aria-label={invitation?'Enable message notifications':'Notification settings'}>
    <strong>Don't miss the chaos 👀</strong>
-   {invitation?<><p>Get a heads-up when new messages arrive, even when Karakkambi is closed. No message previews.</p><button type="button" disabled={busy} onClick={save}>{busy?'Enabling…':'Enable notifications'}</button><button type="button" className="notification-later" onClick={close}>Maybe later</button></>:<>
-    <p>Private alerts, no message previews.</p>
+   {invitation?<><p>Get a heads-up when new messages arrive, even when Karakkambi is closed. Message previews may appear on your lock screen. You can hide them in settings.</p><button type="button" disabled={busy} onClick={save}>{busy?'Enabling…':'Enable notifications'}</button><button type="button" className="notification-later" onClick={close}>Maybe later</button></>:<>
+    <p>Choose how you receive message alerts.</p>
     {!supported()?<p>Install to Home Screen on iPhone, or use a supported browser.</p>:<>
      <label>Notify me about<select value={frequency} onChange={e=>setFrequency(e.target.value as PushPrefs['frequency'])}><option value="grouped">Grouped messages</option><option value="activity">Room becomes active</option></select></label>
      <label><input type="checkbox" checked={quiet} onChange={e=>setQuiet(e.target.checked)}/> Quiet hours · midnight–6 AM</label>
+     <label><input type="checkbox" checked={preview} onChange={e=>setPreview(e.target.checked)}/> Show message previews on notifications</label>
      <button type="button" disabled={busy} onClick={save}>{enabled?'Save preferences':'Enable notifications'}</button>{enabled&&<button type="button" disabled={busy} onClick={disable}>Turn off</button>}
     </>}
     <button type="button" onClick={close}>Close</button>

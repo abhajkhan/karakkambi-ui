@@ -121,7 +121,7 @@ test('swiping beyond the oldest message preserves chat history and viewport',asy
 test('notification settings closes outside but stays open for internal interaction',async({page})=>{
  await open(page);const trigger=page.getByRole('button',{name:'Notification settings'}),panel=page.getByRole('dialog',{name:'Notification settings'});
  await trigger.click();await expect(panel).toBeVisible();
- await panel.getByText('Private alerts, no message previews.').click();await expect(panel).toBeVisible();
+ await panel.getByText('Choose how you receive message alerts.').click();await expect(panel).toBeVisible();
  await page.locator('.chat-header h1').click();await expect(panel).toHaveCount(0);await expect(trigger).toHaveAttribute('aria-expanded','false');
  await trigger.click();await expect(panel).toBeVisible();await page.keyboard.press('Escape');await expect(panel).toHaveCount(0);
 });

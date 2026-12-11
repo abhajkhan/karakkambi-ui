@@ -4,7 +4,7 @@ const prefsKey='karakkambi.push.preferences';
 export const savedPreferences=():PushPrefs|null=>{try{return JSON.parse(localStorage.getItem(prefsKey)||'null')}catch{return null}};
 export const foregroundToken=()=>localStorage.getItem(storageKey);
 const storageKey='karakkambi.push.token';
-export type PushPrefs={frequency:'grouped'|'activity';quiet:boolean;offset:number};
+export type PushPrefs={frequency:'grouped'|'activity';quiet:boolean;offset:number;preview?:boolean};
 export const supported=()=>window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 async function registration(){const reg=await navigator.serviceWorker.getRegistration();if(!reg?.active)throw new Error('Open the installed app again after it finishes updating.');return reg;}
 function keyBytes(key:string){const padded=key.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(key.length/4)*4,'=');return Uint8Array.from(atob(padded),c=>c.charCodeAt(0));}
