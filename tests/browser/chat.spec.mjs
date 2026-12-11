@@ -65,3 +65,12 @@ test('initial viewport opens at latest message even when REST finishes before so
  await page.getByRole('button',{name:'Latest messages'}).click();
  await expect(page.getByText('Viewport fixture 39',{exact:true})).toBeInViewport();
 });
+
+test('Oru topic rotates suggestions without overwriting edited drafts',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);
+ const input=page.getByRole('textbox',{name:'Message',exact:true}),topic=page.getByRole('button',{name:'Oru topic?'});
+ await topic.click();await expect(input).not.toHaveValue('');
+ for(let i=0;i<6;i++){const previous=await input.inputValue();await topic.click();await expect(input).not.toHaveValue(previous);}
+ const edited=(await input.inputValue())+' my thoughts';await input.fill(edited);await topic.click();await expect(input).toHaveValue(edited);
+ await input.fill('');await topic.click();await expect(input).not.toHaveValue('');
+});

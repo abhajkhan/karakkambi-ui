@@ -17,6 +17,13 @@ export function LivingWorld({ children, connected, presence, messageCount, promp
     const [mode, setMode] = useState<Theme>(savedTheme), [hour, setHour] = useState(() => new Date().getHours()), [hidden, setHidden] = useState(document.hidden);
     const [fx, setFx] = useState(() => read('fx') === '1'), [ambient, setAmbient] = useState(() => read('ambient') === '1'), [unlocked, setUnlocked] = useState(false), [event, setEvent] = useState('');
     const day = mode === 'day' || (mode === 'auto' && hour >= 6 && hour < 18);
+    const lastPrompt = useRef<string | null>(null);
+    const nextPrompt = () => {
+        const choices = prompts.filter(value => value !== lastPrompt.current);
+        const next = choices[Math.floor(Math.random() * choices.length)];
+        lastPrompt.current = next;
+        prompt(next);
+    };
     const audio = useRef<AudioContext | null>(null), lastCount = useRef(messageCount), lastPresence = useRef<Presence>(null), lastSound = useRef(0);
     const sound = useCallback((notes: number[], gain = .055) => { const c = audio.current; if (!fx || recording || document.hidden || !c || c.state !== 'running') return; const now = c.currentTime; if (now - lastSound.current < .055) return; lastSound.current = now; notes.forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = now + i * .085; o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .78, t + .14); g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(gain, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g); g.connect(c.destination); o.onended = () => { o.disconnect(); g.disconnect() }; o.start(t); o.stop(t + .21) }) }, [fx, recording]);
     const unlock = useCallback(async () => { try { audio.current ??= new AudioContext(); await audio.current.resume(); setUnlocked(true); return true } catch { return false } }, []);
@@ -33,7 +40,7 @@ export function LivingWorld({ children, connected, presence, messageCount, promp
         <Landscape />
         <div className="living-tools"><NotificationSettings /><button type="button" aria-label={'Theme: ' + mode + '. Change theme'} onClick={changeTheme}>{day ? <Sun size={15} /> : <Moon size={15} />}<span>{mode === 'auto' ? 'Auto' : day ? 'Day' : 'Night'}</span></button><button type="button" aria-label="Sound effects" aria-pressed={fx && unlocked} onClick={toggleFx}>{fx && unlocked ? <Volume2 size={15} /> : <VolumeX size={15} />}</button><button type="button" aria-label="Ambient sounds" aria-pressed={ambient && unlocked} onClick={toggleAmbient}><Music2 size={15} /><span>{ambient && unlocked ? 'On' : 'Off'}</span></button></div>
         {children}
-        {connected && <div className="living-side"><button type="button" className="living-pet" aria-label="Poke mascot" onPointerMove={move} onPointerLeave={e => { e.currentTarget.style.removeProperty('--eye-x'); e.currentTarget.style.removeProperty('--eye-y') }} onClick={() => { sound([760, 380, 900]) }}><Ghost /></button><button type="button" className="living-prompt" disabled={recording} onClick={() => prompt(prompts[Math.floor(Math.random() * prompts.length)])}><Sparkles size={13} /> Oru topic?</button></div>}
+        {connected && <div className="living-side"><button type="button" className="living-pet" aria-label="Poke mascot" onPointerMove={move} onPointerLeave={e => { e.currentTarget.style.removeProperty('--eye-x'); e.currentTarget.style.removeProperty('--eye-y') }} onClick={() => { sound([760, 380, 900]) }}><Ghost /></button><button type="button" className="living-prompt" disabled={recording} onClick={nextPrompt}><Sparkles size={13} /> Oru topic?</button></div>}
         {connected && event && <div key={presence?.sequence} className="living-peek living-presence" role="status"><Ghost /><span>{event}</span></div>}
     </div>
 }
