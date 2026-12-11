@@ -11,7 +11,7 @@ import { mergeMessages } from '../utils/messages';
 import { get_messages } from '../services/messageService';
 import { MAX_MESSAGE_LENGTH, MESSAGE_COOLDOWN } from '../constants';
 import {consumeShare, type SharedDraft} from '../services/shareInbox';
-import { uploadImage } from '../services/imageUploadService';
+import { uploadImage, validateImageFile } from '../services/imageUploadService';
 import './ChatRoom.css';
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_URL;
@@ -180,6 +180,7 @@ export const ChatRoom = () => {
   };
   const sendImageFile = async (file:File, caption=inputMessage, fromShare=false) => {
     if (!connected || sending.current) return;
+    try{validateImageFile(file);}catch(err){setValidationError(err instanceof Error?err.message:'Invalid image');return;}
     const now = Date.now();
     if (now - lastMessageTimeRef.current < MESSAGE_COOLDOWN) {
       setValidationError(`Please wait ${MESSAGE_COOLDOWN / 1000}s before sending another message`);
@@ -270,7 +271,7 @@ export const ChatRoom = () => {
   };
   return (
     <LivingWorld recording={isVoiceRecording} connected={connected} presence={presence} messageCount={socketMessages.length} prompt={suggest}>
-      <div className="living-chat">
+      {mascot=><div className="living-chat">
         <header className="chat-header">
           <div className="status"><Users size={15}/><span>{connected?onlineUsers+' lurking':'Offline'}</span></div>
           <h1 lang="ml">കരക്കമ്പി.</h1>
@@ -294,19 +295,22 @@ export const ChatRoom = () => {
         <footer className="chat-footer">
           {showScrollToBottom&&<button className="jump-bottom" type="button" aria-label="Latest messages" onClick={()=>{nearBottom.current=true;const el=scrollContainerRef.current;if(el)el.scrollTo({top:el.scrollHeight,behavior:'smooth'});}}><ArrowDown size={19}/></button>}
           <TypingMascot count={connected?typingCount:0}/>
-          {replyTarget&&<div className="chat-reply"><span>Replying to: {replyTarget.voiceUrl?'Voice message':replyTarget.text||'Earlier message'}</span><button type="button" aria-label="Cancel reply" onClick={()=>setReplyTarget(null)}><X size={18}/></button></div>}
+          {replyTarget&&<div className="chat-reply"><span>Replying to: {replyTarget.voiceUrl?'Voice message':replyTarget.text||(replyTarget.imageUrl?'Photo':'Earlier message')}</span><button type="button" aria-label="Cancel reply" title="Cancel reply" onClick={()=>setReplyTarget(null)}><X size={18}/></button></div>}
           {shared&&<section className="chat-share-review" aria-label="Review shared content"><strong>Share to Karakkambi</strong>{shared.image&&<span>Image: {shared.image.name}</span>}<textarea aria-label="Shared text" value={shared.text} onChange={e=>setShared({...shared,text:e.target.value})} disabled={isSending}/>{shared.text.length>MAX_MESSAGE_LENGTH&&<span role="alert">Shorten shared text to {MAX_MESSAGE_LENGTH} characters.</span>}<div><button type="button" disabled={isSending} onClick={()=>setShared(null)}>Discard</button>{shared.image?<button type="button" disabled={!connected||isSending||isVoiceRecording||shared.text.length>MAX_MESSAGE_LENGTH} onClick={()=>void sendImageFile(shared.image!,shared.text,true)}>Send image</button>:<button type="button" disabled={isSending||isVoiceRecording||Boolean(inputMessage.trim())||!shared.text.trim()||shared.text.length>MAX_MESSAGE_LENGTH} onClick={()=>{suggestedDraft.current=null;inputMessageRef.current=shared.text;setInputMessage(shared.text);setShared(null);messageInputRef.current?.focus()}}>Use in composer</button>}</div>{!shared.image&&inputMessage.trim()&&<span>Send or clear your existing draft first.</span>}</section>}
           {isImageUploading&&<p className="chat-upload-status" role="status">Uploading image…</p>}
           {isVoiceRecording?<VoiceRecorder onVoiceMessage={handleVoiceMessage} replyTo={replyTarget?.id} onCancel={cancelVoiceRecording}/>:<form className="composer" onSubmit={handleSubmit}>
+            <div className="composer-field">
+            {mascot}
             <input ref={messageInputRef} type="text" aria-label="Message" placeholder="Enthengilum para..." value={inputMessage} maxLength={MAX_MESSAGE_LENGTH} readOnly={isSending} onChange={e=>{suggestedDraft.current=null;inputMessageRef.current=e.target.value;setInputMessage(e.target.value);activity(Boolean(e.target.value.trim()));setValidationError(null)}} onBlur={stop} onKeyDown={e=>{if(e.key==='Enter'&&e.nativeEvent.isComposing)e.preventDefault()}} autoComplete="off"/>
             <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose image" className="chat-image-input" onChange={handleImageSelection}/>
             <button type="button" aria-label="Upload image" title="Upload image" disabled={!connected||isSending} onClick={()=>imageInputRef.current?.click()}><ImagePlus size={19}/></button>
+            </div>
             <button type="button" aria-label="Record voice message" disabled={!connected||isSending} onClick={toggleVoiceRecording}><Mic size={19}/></button>
             <button type="submit" aria-label={isSending?'Sending':'Send message'} disabled={!connected||isSending||!inputMessage.trim()}><Send size={19}/></button>
           </form>}
           {validationError&&<p className="chat-error" role="alert">{validationError}</p>}
         </footer>
-      </div>
+      </div>}
     </LivingWorld>
   );
 };
