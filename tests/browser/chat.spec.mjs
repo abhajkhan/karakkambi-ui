@@ -49,3 +49,19 @@ test('reconnection recovers a message sent while offline',async({browser,baseURL
  await a.setOffline(false);await expect(live(p)).toBeVisible({timeout:45000});await expect(p.getByText(message,{exact:true})).toBeVisible({timeout:15000});
  }finally{await a.close();await b.close();}
 });
+
+test('initial viewport opens at latest message even when REST finishes before socket connection',async({page})=>{
+ await page.setViewportSize({width:360,height:740});
+ const now=Date.now();
+ const messages=Array.from({length:40},(_,i)=>({id:(i+1).toString(16).padStart(24,'0'),text:'Viewport fixture '+i,createdAt:new Date(now-40000+i*1000).toISOString()}));
+ await page.route('**/api/messages*',route=>route.fulfill({json:{messages},headers:{'access-control-allow-origin':'http://localhost:5173'}}));
+ await page.routeWebSocket('**/socket.io/**',ws=>{setTimeout(()=>{const server=ws.connectToServer();server.onMessage(message=>ws.send(message));ws.onMessage(message=>server.send(message));},1500);});
+ await open(page);
+ await expect(page.getByText('Viewport fixture 39',{exact:true})).toBeInViewport();
+ await expect.poll(()=>page.locator('.living-feed').evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThan(5);
+ await page.locator('.living-feed').evaluate(el=>{el.scrollTop=0});
+ await expect(page.getByText('Viewport fixture 0',{exact:true})).toBeInViewport();
+ await expect(page.getByRole('button',{name:'Latest messages'})).toBeVisible();
+ await page.getByRole('button',{name:'Latest messages'}).click();
+ await expect(page.getByText('Viewport fixture 39',{exact:true})).toBeInViewport();
+});

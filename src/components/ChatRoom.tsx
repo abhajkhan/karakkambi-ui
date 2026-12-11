@@ -34,6 +34,8 @@ export const ChatRoom = () => {
   
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isInitialLoadRef = useRef(true);
+  const feedInnerRef = useRef<HTMLDivElement>(null);
+  const positioning = useRef(false);
   const nearBottom=useRef(true), fetching=useRef(false), sending=useRef(false);
   const anchor=useRef<{id:string;top:number}|null>(null);
   const pullStartY=useRef<number|null>(null);
@@ -73,12 +75,12 @@ export const ChatRoom = () => {
     finally{fetching.current=false;setIsLoading(false);}
   };
   const handleScroll=()=>{
-    const el=scrollContainerRef.current;if(!el)return;
+    const el=scrollContainerRef.current;if(!el||!connected||isLoading||isInitialLoadRef.current||positioning.current)return;
     nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<120;
     const reachedTop=el.scrollTop<=24;
     setIsAtHistoryTop(reachedTop);
     setShowScrollToBottom(!nearBottom.current);
-    if(connected&&reachedTop&&!fetching.current&&!isLoading&&hasMore&&uniqueMessages.length)void loadOlderMessages();
+    if(connected&&reachedTop&&!nearBottom.current&&!fetching.current&&!isLoading&&hasMore&&uniqueMessages.length)void loadOlderMessages();
   };
   const beginPullToRefresh=(event:React.TouchEvent<HTMLDivElement>)=>{
     pullStartY.current=event.currentTarget.scrollTop<=0?event.touches[0]?.clientY??null:null;
@@ -90,10 +92,33 @@ export const ChatRoom = () => {
     if(startY!==null&&endY!==undefined&&endY-startY>80&&!fetching.current)void refreshLatestMessages();
   };
   useLayoutEffect(()=>{
-    const el=scrollContainerRef.current;if(!el||isLoading)return;
+    const el=scrollContainerRef.current;
+    if(!el||!connected||isLoading||!feedInnerRef.current)return;
     if(anchor.current){const node=document.getElementById('msg-'+anchor.current.id);if(node)el.scrollTop+=node.getBoundingClientRect().top-anchor.current.top;anchor.current=null;return;}
-    if(isInitialLoadRef.current||nearBottom.current){el.scrollTop=el.scrollHeight;isInitialLoadRef.current=false;}
-  },[uniqueMessages,isLoading]);
+    if(isInitialLoadRef.current||nearBottom.current){
+      positioning.current=true;
+      nearBottom.current=true;
+      el.scrollTop=el.scrollHeight;
+      isInitialLoadRef.current=false;
+      setShowScrollToBottom(false);
+      setIsAtHistoryTop(el.scrollTop<=24);
+      const frame=requestAnimationFrame(()=>{
+        if(nearBottom.current)el.scrollTop=el.scrollHeight;
+        positioning.current=false;
+      });
+      return()=>{cancelAnimationFrame(frame);positioning.current=false;};
+    }
+  },[uniqueMessages,isLoading,connected]);
+  // Keep the latest message visible as images, fonts, keyboard and typing UI resize.
+  useLayoutEffect(()=>{
+    const el=scrollContainerRef.current,inner=feedInnerRef.current;
+    if(!connected||isLoading||!el||!inner||typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(()=>{
+      if(!isInitialLoadRef.current&&nearBottom.current&&!anchor.current)el.scrollTop=el.scrollHeight;
+    });
+    observer.observe(el);observer.observe(inner);
+    return()=>observer.disconnect();
+  },[connected,isLoading]);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -242,7 +267,7 @@ export const ChatRoom = () => {
         <div className="living-feed" ref={scrollContainerRef} onScroll={handleScroll} onTouchStart={beginPullToRefresh} onTouchEnd={finishPullToRefresh} onTouchCancel={()=>{pullStartY.current=null;}}>
           {!connected?<OfflineMascot dialogue="Ayyo, kambi potti! Reconnecting... Swipe down to refresh."/>:error?.startsWith('Failed to load messages')?<OfflineMascot dialogue="Kambi load aayilla. Swipe down to try again."/>:<>
             {isAtHistoryTop&&hasMore&&uniqueMessages.length>0&&<button type="button" className="chat-history-action" disabled={isLoadingOlder||isLoading} onClick={()=>void loadOlderMessages()}>{isLoadingOlder?'Loading older messages…':error?.startsWith('Could not load older')?'Retry loading older messages':'Load older messages'}</button>}
-            <div className="chat-feed-inner">
+            <div className="chat-feed-inner" ref={feedInnerRef}>
               {isLoading&&<p className="chat-notice" role="status">Kambi load aavunnu...</p>}
               {error&&<p className="chat-notice" role="alert">{error}</p>}
               {syncError&&<p className="chat-notice" role="status">Some messages missed. Swipe down to reload.</p>}
