@@ -49,7 +49,14 @@ export const ChatRoom = () => {
   const [shared,setShared]=useState<SharedDraft|null>(null);
   useEffect(()=>{let active=true;void consumeShare().then(d=>{if(active&&d)setShared(d)}).catch(e=>{if(active)setValidationError(e instanceof Error?e.message:'Could not receive share')});return()=>{active=false};},[]);
 
-  useEffect(()=>{const viewport=window.visualViewport;const resize=()=>document.documentElement.style.setProperty('--visual-height', (viewport?.height??window.innerHeight)+'px');resize();viewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);return()=>{viewport?.removeEventListener('resize',resize);window.removeEventListener('resize',resize);document.documentElement.style.removeProperty('--visual-height');};},[]);
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    let frame=0,lastHeight=0;
+    const apply=()=>{frame=0;const height=Math.round(viewport?.height??window.innerHeight);if(height>0&&height!==lastHeight){lastHeight=height;document.documentElement.style.setProperty('--visual-height',height+'px');}};
+    const resize=()=>{if(!frame)frame=requestAnimationFrame(apply);};
+    apply();viewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);
+    return()=>{cancelAnimationFrame(frame);viewport?.removeEventListener('resize',resize);window.removeEventListener('resize',resize);document.documentElement.style.removeProperty('--visual-height');};
+  },[]);
   useEffect(()=>{
     const controller=new AbortController();
     get_messages(undefined,controller.signal).then(page=>{setHistoricalMessages(page);setHasMore(page.length===50);}).catch(()=>{if(!controller.signal.aborted)setError('Failed to load messages. Please refresh.');}).finally(()=>{if(!controller.signal.aborted)setIsLoading(false);});
@@ -256,8 +263,8 @@ export const ChatRoom = () => {
     suggestedDraft.current=text;
     inputMessageRef.current=text;
     setInputMessage(text);
-    activity(true);
-    messageInputRef.current?.focus();
+    // Topic browsing changes the draft only. Do not summon the keyboard or emit typing.
+    stop();
   };
   return (
     <LivingWorld recording={isVoiceRecording} connected={connected} presence={presence} messageCount={socketMessages.length} prompt={suggest}>

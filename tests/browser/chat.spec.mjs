@@ -74,3 +74,21 @@ test('Oru topic rotates suggestions without overwriting edited drafts',async({pa
  const edited=(await input.inputValue())+' my thoughts';await input.fill(edited);await topic.click();await expect(input).toHaveValue(edited);
  await input.fill('');await topic.click();await expect(input).not.toHaveValue('');
 });
+
+test('rapid mobile topic taps do not focus composer or resize chat',async({browser,baseURL})=>{
+ const context=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ try{
+  const page=await context.newPage();await open(page);
+  const input=page.getByRole('textbox',{name:'Message',exact:true}),topic=page.getByRole('button',{name:'Oru topic?'});
+  const original=await topic.boundingBox();
+  const worldHeight=await page.locator('.living-world').evaluate(el=>el.clientHeight);
+  await page.evaluate(()=>{window.__topicFocusCount=0;document.querySelector('input[aria-label="Message"]').addEventListener('focus',()=>window.__topicFocusCount++);});
+  await topic.tap();await expect(input).not.toHaveValue('');
+  for(let i=0;i<8;i++){const previous=await input.inputValue();await topic.tap();await expect(input).not.toHaveValue(previous);}
+  await expect(input).not.toBeFocused();
+  expect(await page.evaluate(()=>window.__topicFocusCount)).toBe(0);
+  expect(await page.locator('.living-world').evaluate(el=>el.clientHeight)).toBe(worldHeight);
+  const after=await topic.boundingBox();expect(Math.abs(after.y-original.y)).toBeLessThan(2);expect(Math.abs(after.x-original.x)).toBeLessThan(2);
+  await input.focus();await topic.tap();await expect(input).toBeFocused();
+ }finally{await context.close();}
+});
