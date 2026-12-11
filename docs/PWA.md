@@ -4,3 +4,6 @@ Badge counts delivered grouped push notifications since last foreground visit (c
 
 ## Regression tests
 Run node --experimental-strip-types --test tests/*.test.mjs. Worker tests execute actual scripts with simulated service-worker APIs, verifying local multipart storage, redirect, invalid files, concurrent inbox capacity, badge increments/cap/clear and manifest. These do not replace installed-device tests. Share parsing is byte-bounded (11 MiB including multipart overhead), serialized, and uses absolute same-origin redirects. A cache delete must succeed before returning a consumed draft.
+
+## Launch artwork
+The existing mascot is retained. Native launch uses SVG where supported and a directly rasterized 1024px PNG, not an enlarged 192px bitmap. The HTML startup placeholder uses SVG and disappears when React mounts. Native splash rendering and installed icon refresh are controlled by the OS/browser; update or reinstall on devices with cached artwork.
