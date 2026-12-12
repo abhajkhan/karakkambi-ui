@@ -15,7 +15,7 @@ A little world of strangers. Karakkambi is an anonymous, real-time public chatro
 - **Messaging:** text (up to 500 characters), image attachments and recorded voice messages; swipe to reply, cancel a reply, jump to a loaded referenced message and long-press to copy text.
 - **Real-time activity:** online count, typing indicators, join/leave animations, connection status and automatic reconnection.
 - **History:** cursor-based loading of older messages, stable scroll positioning, bounded reconnect recovery, acknowledged sends and duplicate protection.
-- **Media:** JPEG, PNG, WebP and GIF images up to **5 MiB (5,242,880 bytes)**, with matching server-side limits. Voice recordings use signed Cloudinary uploads; playback is coordinated so only one recording plays at a time.
+- **Media:** JPEG, PNG, WebP and GIF images up to **5 MiB (5,242,880 bytes)**, with matching server-side limits. Static images are optimized locally using Canvas (WebP quality 0.90, maximum target edge 1920px); the original is retained if encoding is not smaller, and animations are preserved. The actual encoded bytes and their MIME type are sent, not multipart or base64. Voice recordings use signed Cloudinary uploads; playback is coordinated so only one recording plays at a time.
 - **Native PWA features:** installation, high-resolution launch artwork, share-target support, optional push notifications and supported app icon badging.
 
 ## Technology

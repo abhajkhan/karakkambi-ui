@@ -16,3 +16,6 @@ On first supported installed launch (standalone display or iOS standalone) or th
 
 ## Message previews
 New users enable previews by default when explicitly opting into notifications, with lock-screen disclosure. Existing users keep generic alerts until they enable Show message previews and save preferences. The newest message in each 10-second batch is shown, bounded to 120 Unicode code points plus ellipsis, with a batch count when applicable. Photo and voice-only messages use labels. No media URLs are included in attachment-only previews. Deploy the backend preview support first. Existing grouping, foreground suppression and cooldown remain unchanged.
+
+## Local image optimization
+Picker and shared images pass the original 5 MiB check before encoding. Static images are decoded locally, limited to 32 megapixels, resized toward a 1920px longest edge, encoded as WebP at 0.90 quality (JPEG/PNG fallback), and sent only if the candidate is smaller and within the limit; otherwise retain the original. GIF/APNG/animated WebP retain their original bytes. No HTTP body compression is needed. Server-side raw byte validation remains authoritative. Browser decoding itself may allocate memory before dimensions are checked; native decoder and provider limits still apply.
