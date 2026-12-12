@@ -156,3 +156,14 @@ test('composer has left mascot and right upload, rejects oversized files and can
  await page.locator('input[type=file]').setInputFiles({name:'too-large.png',mimeType:'image/png',buffer:Buffer.alloc(5*1024*1024+1)});
  await expect(page.getByRole('alert')).toHaveText('Images must be 5 MB or smaller.');expect(uploads).toBe(0);
 });
+
+test('valid static photo is optimized before upload with matching encoded MIME',async({page})=>{
+ await open(page);
+ const source=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=2400;c.height=1200;const x=c.getContext('2d');const gradient=x.createLinearGradient(0,0,2400,1200);gradient.addColorStop(0,'#b8cfe9');gradient.addColorStop(1,'#603d76');x.fillStyle=gradient;x.fillRect(0,0,2400,1200);return c.toDataURL('image/png').split(',')[1];});
+ const original=Buffer.from(source,'base64');let received;
+ await page.route('**/api/upload/image',async route=>{received={type:route.request().headers()['content-type'],body:route.request().postDataBuffer()};await route.fulfill({status:502,json:{error:'mock provider unavailable'},headers:{'access-control-allow-origin':'http://localhost:5173'}});});
+ await page.locator('input[type=file]').setInputFiles({name:'large.png',mimeType:'image/png',buffer:original});
+ await expect(page.getByText('Image storage failed. Try again.')).toBeVisible();
+ expect(received.type).toBe('image/webp');expect(received.body.length).toBeLessThan(original.length);expect(received.body.toString('ascii',0,4)).toBe('RIFF');expect(received.body.toString('ascii',8,12)).toBe('WEBP');
+ const dims=await page.evaluate(async base64=>{const img=new Image();img.src='data:image/webp;base64,'+base64;await img.decode();return [img.naturalWidth,img.naturalHeight];},received.body.toString('base64'));expect(dims).toEqual([1920,960]);
+});
